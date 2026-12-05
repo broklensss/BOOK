@@ -23,7 +23,11 @@ git fetch origin
 git rev-parse --verify origin/main >nul 2>nul
 if errorlevel 1 goto push
 git reset --mixed origin/main
-git checkout -- library >nul 2>nul
+rem Bring back ONLY library files that exist on GitHub but not in this folder
+rem (books added from inside the app). Files in this folder are kept as they are.
+git ls-files -d library > "%TEMP%\gone.txt"
+git checkout --pathspec-from-file="%TEMP%\gone.txt" >nul 2>nul
+if errorlevel 1 for /f "usebackq delims=" %%f in ("%TEMP%\gone.txt") do git checkout -- "%%f"
 :push
 git add -A
 git commit -m "update"

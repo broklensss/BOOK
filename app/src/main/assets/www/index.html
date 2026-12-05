@@ -114,15 +114,17 @@ function getIdx(src){
   var h={'Accept':'application/vnd.github.raw+json'};if(TOKEN)h['Authorization']='Bearer '+TOKEN;
   return fetch(API+'/contents/library/index.json?ref='+CFG.branch+'&t='+Date.now(),{headers:h}).then(chkIdx);
 }
+var DEF={'usool-sitta':{summary:'summary.txt',cover:'cover.jpg'}};
+function fixBooks(a){a.forEach(function(b){var d=DEF[b.id];if(d)for(var k in d)if(!b[k])b[k]=d[k]});return a}
 function dbg(t){$('dbg').textContent='v2 | '+t+' | '+books.length}
 function loadBooks(){
   $('msg').textContent='در حال بارگذاری...';
   var order=admin?['api','raw']:['raw','api'],src=order[0],err='';
   getIdx(order[0]).catch(function(e){err=String(e&&e.message||e);src=order[1];return getIdx(order[1])}).then(function(j){
-    books=j.books||[];ls('idx',JSON.stringify(books));render();dbg(src+(err?' (after '+err+')':''));
+    books=fixBooks(j.books||[]);ls('idx',JSON.stringify(books));render();dbg(src+(err?' (after '+err+')':''));
   }).catch(function(e){
     var c=ls('idx');
-    if(c){try{books=JSON.parse(c)}catch(x){books=[]}render();dbg('cache | '+err+' / '+e.message)}
+    if(c){try{books=fixBooks(JSON.parse(c))}catch(x){books=[]}render();dbg('cache | '+err+' / '+e.message)}
     else{books=[];render();$('msg').textContent='بارگذاری نشد: '+e.message+(err?' / '+err:'');dbg('error')}
   });
 }

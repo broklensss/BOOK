@@ -1,4 +1,4 @@
 # BookApp
-Offline book reader. Android 5.0+ (API 21), no permissions, no server.
-Add books: drop .txt files into app/src/main/assets/www/books/ and list them in www/books.json, or use "+" inside the app.
-Every push to main builds BookApp.apk into the "latest" release.
+Online library with offline cache. Android 5.0+.
+Books live in library/ (index.json + page images). The admin adds/removes books inside the app after logging in with a GitHub token.
+Changes under library/ do not rebuild the APK.

@@ -5,9 +5,9 @@ if errorlevel 1 goto nogit
 git config user.email >nul 2>nul || git config user.email "user@example.com"
 git config user.name >nul 2>nul || git config user.name "user"
 if not exist ".git" git init
-git branch -M main
+git symbolic-ref HEAD refs/heads/main
 git remote get-url origin >nul 2>nul
-if not errorlevel 1 goto push
+if not errorlevel 1 goto sync
 :ask
 echo.
 echo Paste your GitHub repository link and press Enter.
@@ -16,10 +16,18 @@ set /p REPO=Link:
 echo %REPO%| findstr /b /i "https://github.com/" >nul
 if errorlevel 1 goto badlink
 git remote add origin %REPO%
+:sync
+echo.
+echo Syncing with GitHub...
+git fetch origin
+git rev-parse --verify origin/main >nul 2>nul
+if errorlevel 1 goto push
+git reset --mixed origin/main
+git checkout -- library >nul 2>nul
 :push
 git add -A
 git commit -m "update"
-git push -u origin main --force
+git push -u origin main
 echo.
 echo If you see errors above, send them to me.
 echo If not: open your repo on GitHub, tab Actions, wait 3-5 minutes,

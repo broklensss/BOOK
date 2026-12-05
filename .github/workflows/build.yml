@@ -2,9 +2,15 @@ name: Build APK
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - 'library/**'
+      - 'README.md'
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: build
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest

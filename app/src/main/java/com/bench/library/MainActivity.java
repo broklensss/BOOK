@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
         File dir = new File(getFilesDir(), "cache");
         dir.mkdirs();
         File f = new File(dir, path.replaceAll("[^A-Za-z0-9._-]", "_"));
-        boolean isIndex = path.endsWith("index.json");
+        boolean isIndex = path.endsWith(".json") || path.endsWith(".txt");
         if (isIndex || !f.exists()) {
             HttpURLConnection c = null;
             try {
@@ -152,6 +152,7 @@ public class MainActivity extends Activity {
         if (l.endsWith(".js")) return "application/javascript";
         if (l.endsWith(".css")) return "text/css";
         if (l.endsWith(".json")) return "application/json";
+        if (l.endsWith(".txt")) return "text/plain";
         if (l.endsWith(".jpg") || l.endsWith(".jpeg")) return "image/jpeg";
         if (l.endsWith(".png")) return "image/png";
         return "application/octet-stream";

@@ -20,6 +20,7 @@ button.sec{background:transparent;color:var(--fg);border:1px solid var(--bd)}
 button.dng{background:var(--dng);color:#fff;border:0}
 #home{padding:64px 12px 90px}
 #q{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font-size:15px;margin-bottom:12px}
+#dbg{color:var(--mut);text-align:center;font-size:12px;margin-top:24px;direction:ltr}
 #msg{color:var(--mut);text-align:center;margin:30px 0;line-height:1.8}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 .card{position:relative;background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
@@ -67,6 +68,7 @@ button.dng{background:var(--dng);color:#fff;border:0}
   <input id="q" placeholder="جستجو...">
   <div id="msg"></div>
   <div id="grid"></div>
+  <div id="dbg"></div>
 </main>
 <div id="reader" hidden></div>
 <div id="pn" hidden></div>
@@ -95,14 +97,26 @@ function modal(html){$('mbox').innerHTML=html;$('modal').hidden=false}
 function closeModal(){$('modal').hidden=true;$('mbox').innerHTML=''}
 
 /* ---------- library list ---------- */
+function chkIdx(r){
+  if(r.status===404)return {books:[]};
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return r.text().then(function(t){var j=JSON.parse(t);if(!j||!Array.isArray(j.books))throw new Error('bad index');return j});
+}
+function getIdx(src){
+  if(src==='raw')return fetch(BASE+'index.json?t='+Date.now()).then(chkIdx);
+  var h={'Accept':'application/vnd.github.raw+json'};if(TOKEN)h['Authorization']='Bearer '+TOKEN;
+  return fetch(API+'/contents/library/index.json?ref='+CFG.branch+'&t='+Date.now(),{headers:h}).then(chkIdx);
+}
+function dbg(t){$('dbg').textContent='v2 | '+t+' | '+books.length}
 function loadBooks(){
   $('msg').textContent='در حال بارگذاری...';
-  fetch(BASE+'index.json?t='+Date.now()).then(function(r){
-    if(r.status===404)return {books:[]};
-    if(!r.ok)throw new Error('net');
-    return r.json();
-  }).then(function(j){books=j.books||[];render()}).catch(function(){
-    books=[];render();$('msg').textContent='اتصال به اینترنت برقرار نشد. اگر قبلاً کتابی باز کرده‌ای، بعد از اتصال دوباره امتحان کن.';
+  var order=admin?['api','raw']:['raw','api'],src=order[0],err='';
+  getIdx(order[0]).catch(function(e){err=String(e&&e.message||e);src=order[1];return getIdx(order[1])}).then(function(j){
+    books=j.books||[];ls('idx',JSON.stringify(books));render();dbg(src+(err?' (after '+err+')':''));
+  }).catch(function(e){
+    var c=ls('idx');
+    if(c){try{books=JSON.parse(c)}catch(x){books=[]}render();dbg('cache | '+err+' / '+e.message)}
+    else{books=[];render();$('msg').textContent='بارگذاری نشد: '+e.message+(err?' / '+err:'');dbg('error')}
   });
 }
 function render(){
@@ -160,7 +174,7 @@ function openBook(b){
   $('home').hidden=true;r.hidden=false;$('pn').hidden=false;
   $('title').textContent=b.title;syncUI();
   var ratio=parseFloat(ls('pos:'+b.id)||0);
-  setTimeout(function(){r.scrollTop=ratio*$('pages').scrollHeight;upd()},60);
+  setTimeout(function(){var pgs=$('pages');if(cur!==b||!pgs)return;r.scrollTop=ratio*pgs.scrollHeight;upd()},60);
 }
 function closeReader(){
   if(io){io.disconnect();io=null}
@@ -280,8 +294,9 @@ function startUpload(title,count){
   }
   function finish(){
     $('pt').textContent='در حال ثبت کتاب...';
-    updateIndex(function(arr){arr.push({id:id,title:title,count:count,w:w,h:h,added:Date.now()});return arr}).then(function(){
-      end();closeModal();toast('کتاب اضافه شد');loadBooks();
+    var entry={id:id,title:title,count:count,w:w,h:h,added:Date.now()};
+    updateIndex(function(arr){arr.push(entry);return arr}).then(function(){
+      end();closeModal();toast('کتاب اضافه شد');books.push(entry);ls('idx',JSON.stringify(books));render();loadBooks();
     }).catch(fail);
   }
   next();

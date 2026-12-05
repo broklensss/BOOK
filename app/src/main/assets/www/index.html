@@ -48,6 +48,25 @@ button.dng{background:var(--dng);color:#fff;border:0}
 #reader.night .sumbox h3{color:#4cc38a}
 #sview{position:fixed;top:52px;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff;z-index:8}
 .sbtn{display:block;width:calc(100% - 20px);margin:0 10px 10px;padding:8px;border-radius:8px;border:1px solid var(--acc);background:transparent;color:var(--acc);font-size:13px}
+#dcard{background:linear-gradient(135deg,#1f6f54,#2f8f6e);color:#fff;border-radius:16px;padding:14px 16px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+#dcard small{opacity:.85;font-size:13px}
+#dcard h2{font-size:20px;margin:2px 0 8px}
+#dcard .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.dbtn{background:#fff;color:#1f6f54;border:0;border-radius:10px;padding:9px 16px;font-size:15px;font-weight:bold}
+#dview{position:fixed;top:52px;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);z-index:8}
+#dbox{padding:16px 14px 90px;max-width:640px;margin:0 auto}
+#dbox h2{font-size:22px;margin:4px 0 2px}
+.dsub{color:var(--mut);font-size:14px;margin-bottom:14px}
+.dblk{background:var(--card);border:1px solid var(--bd);border-right:4px solid var(--acc);border-radius:12px;padding:14px 14px 10px;margin-bottom:12px}
+.dlbl{color:var(--acc);font-size:14px;font-weight:bold;margin-bottom:4px}
+.dtx{line-height:2.3}
+.dtx mark{background:#ffe9a8;color:#1c1c1e;border-radius:4px;padding:0 3px}
+.dsrc{color:var(--mut);font-size:13px;margin-top:6px}
+.dnav{display:flex;gap:8px;margin:14px 0}
+.dnav button{flex:1}
+.dlist h3{font-size:16px;margin:16px 0 6px;color:var(--acc)}
+.ditem{display:block;width:100%;text-align:right;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:6px;color:var(--fg);font-size:15px}
+.ditem.on{border-color:var(--acc);font-weight:bold}
 #pn{position:fixed;bottom:12px;left:12px;background:rgba(0,0,0,.7);color:#fff;border-radius:16px;padding:7px 14px;font-size:14px;z-index:11}
 #modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:30}
 #mbox{background:var(--card);border-radius:16px;padding:18px;width:92%;max-width:420px;max-height:90%;overflow-y:auto;line-height:1.8}
@@ -67,22 +86,27 @@ button.dng{background:var(--dng);color:#fff;border:0}
   <button class="ib" id="bNight" hidden>&#127769;</button>
   <button class="ib" id="bOff" hidden>&#11015;</button>
   <button class="ib" id="bSum" hidden style="font-size:13px;width:auto;padding:0 8px">ملخص</button>
+  <button class="ib" id="bShare">&#128242;</button>
   <button class="ib" id="bRef">&#8635;</button>
   <button class="ib" id="bAdm">&#9881;</button>
 </header>
 <main id="home">
+  <div id="dcard"></div>
   <input id="q" placeholder="جستجو...">
   <div id="msg"></div>
   <div id="grid"></div>
   <div id="dbg"></div>
 </main>
 <div id="reader" hidden></div>
+<div id="dview" hidden><div id="dbox"></div></div>
 <div id="sview" hidden><div id="sbox" class="sumbox" dir="rtl"></div></div>
 <div id="pn" hidden></div>
 <button id="fab" hidden>+</button>
 <div id="modal" hidden><div id="mbox"></div></div>
 <div id="toast"></div>
 
+<script src="qrcode.js"></script>
+<script src="daily.js"></script>
 <script>
 var CFG={owner:'broklensss',repo:'BOOK',branch:'main'};
 var BASE='https://raw.githubusercontent.com/'+CFG.owner+'/'+CFG.repo+'/'+CFG.branch+'/library/';
@@ -101,7 +125,7 @@ function dec(b){return decodeURIComponent(escape(atob(b)))}
 
 /* ---------- modal ---------- */
 function modal(html){$('mbox').innerHTML=html;$('modal').hidden=false}
-function closeModal(){$('modal').hidden=true;$('mbox').innerHTML=''}
+function closeModal(){stopSrv();$('modal').hidden=true;$('mbox').innerHTML=''}
 
 /* ---------- library list ---------- */
 function chkIdx(r){
@@ -197,7 +221,7 @@ $('reader').addEventListener('scroll',function(){
   upd();if(st||!cur)return;var id=cur.id;
   st=setTimeout(function(){st=null;var r=$('reader'),m=$('pages').scrollHeight;if(m>0)ls('pos:'+id,String(Math.min(1,r.scrollTop/m)))},400);
 });
-$('back').onclick=function(){if(inSum)closeSummary();else closeReader()};
+$('back').onclick=function(){if(inSum)closeSummary();else if(inD)closeDaily();else closeReader()};
 $('bNight').onclick=function(){var r=$('reader'),n=r.className==='night';r.className=n?'':'night';ls('night',n?'0':'1')};
 $('pn').onclick=function(){
   if(!cur)return;
@@ -249,6 +273,141 @@ function updateIndex(fn,n){
   });
 }
 
+/* ---------- daily reading ---------- */
+var inD=false,dIdx=0;
+if(typeof DAILY==='undefined'){window.DAILY=[];window.DAILY_CATS={}}
+function dayNum(){var d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/86400000)}
+function todayIdx(){
+  var st=ls('dr:start');if(st===null){st=String(dayNum());ls('dr:start',st)}
+  var n=DAILY.length||1,i=(dayNum()-parseInt(st,10))%n;return i<0?i+n:i;
+}
+function doneToday(){return parseInt(ls('dr:last')||'-9',10)===dayNum()}
+function streak(){var last=parseInt(ls('dr:last')||'-9',10),t=dayNum();return (last===t||last===t-1)?parseInt(ls('dr:streak')||'0',10):0}
+function markDone(){
+  var t=dayNum(),last=parseInt(ls('dr:last')||'-9',10),st=parseInt(ls('dr:streak')||'0',10);
+  if(last===t)return;ls('dr:streak',String(last===t-1?st+1:1));ls('dr:last',String(t));
+}
+function renderDCard(){
+  var c=$('dcard');c.innerHTML='';
+  if(!DAILY.length){c.hidden=true;return}c.hidden=false;
+  var it=DAILY[todayIdx()];
+  var a=document.createElement('small');a.textContent='قراءة اليوم';c.appendChild(a);
+  var h=document.createElement('h2');h.textContent=(DAILY_CATS[it.cat]||'')+': '+it.title;c.appendChild(h);
+  var r=document.createElement('div');r.className='row';
+  var sp=document.createElement('small');var sk=streak();sp.textContent=doneToday()?'امروز خوانده شد ✓':(sk?sk+' روز پیاپی':'برای امروز بخوان');r.appendChild(sp);
+  var b=document.createElement('button');b.className='dbtn';b.textContent=doneToday()?'دوباره بخوان':'بخوان';b.onclick=function(){openDaily(todayIdx())};r.appendChild(b);
+  c.appendChild(r);
+}
+function addText(el,text,hl){
+  var i=hl?text.indexOf(hl):-1;
+  if(i<0){el.appendChild(document.createTextNode(text));return}
+  el.appendChild(document.createTextNode(text.slice(0,i)));
+  var m=document.createElement('mark');m.textContent=hl;el.appendChild(m);
+  el.appendChild(document.createTextNode(text.slice(i+hl.length)));
+}
+function openDaily(i){
+  dIdx=i;inD=true;closeModal();$('dview').hidden=false;$('pn').hidden=true;
+  $('title').textContent='القراءة اليومية';syncUI();renderDaily();$('dview').scrollTop=0;
+}
+function renderDaily(){
+  var it=DAILY[dIdx],b=$('dbox');b.innerHTML='';
+  var isToday=dIdx===todayIdx();
+  var h=document.createElement('h2');h.textContent=it.title;b.appendChild(h);
+  var sub=document.createElement('div');sub.className='dsub';
+  sub.textContent=(DAILY_CATS[it.cat]||'')+' - الركن '+it.n+' من '+it.of+(isToday?' - قراءة اليوم':'');b.appendChild(sub);
+  it.blocks.forEach(function(k){
+    var d=document.createElement('div');d.className='dblk';
+    var l=document.createElement('div');l.className='dlbl';l.textContent=k.k==='ayah'?'من القرآن الكريم':'من السنة النبوية';d.appendChild(l);
+    var t=document.createElement('div');t.className='dtx';t.style.fontSize=(parseInt(ls('dsz')||'22',10))+'px';
+    if(k.k==='ayah'){t.appendChild(document.createTextNode('﴿ '));addText(t,k.x,k.hl);t.appendChild(document.createTextNode(' ﴾'))}
+    else{t.appendChild(document.createTextNode('« '));addText(t,k.x,k.hl);t.appendChild(document.createTextNode(' »'))}
+    d.appendChild(t);
+    var sr=document.createElement('div');sr.className='dsrc';sr.textContent=k.s;d.appendChild(sr);
+    b.appendChild(d);
+  });
+  var row=document.createElement('div');row.className='dnav';
+  var sm=document.createElement('button');sm.className='sec';sm.textContent='A-';sm.onclick=function(){ls('dsz',String(Math.max(16,parseInt(ls('dsz')||'22',10)-2)));renderDaily()};
+  var lg=document.createElement('button');lg.className='sec';lg.textContent='A+';lg.onclick=function(){ls('dsz',String(Math.min(40,parseInt(ls('dsz')||'22',10)+2)));renderDaily()};
+  row.appendChild(sm);row.appendChild(lg);b.appendChild(row);
+  if(isToday){
+    var dn=document.createElement('button');dn.className='pri';dn.style.width='100%';
+    dn.textContent=doneToday()?'امروز را خواندم ✓ (ثبت شده)':'این را خواندم';
+    dn.onclick=function(){markDone();renderDaily();renderDCard();toast('ثبت شد')};b.appendChild(dn);
+  }
+  var nv=document.createElement('div');nv.className='dnav';
+  var pv=document.createElement('button');pv.className='sec';pv.textContent='قبلی';pv.onclick=function(){openDaily((dIdx-1+DAILY.length)%DAILY.length)};
+  var nx=document.createElement('button');nx.className='sec';nx.textContent='بعدی';nx.onclick=function(){openDaily((dIdx+1)%DAILY.length)};
+  nv.appendChild(pv);nv.appendChild(nx);b.appendChild(nv);
+  var ls2=document.createElement('div');ls2.className='dlist';
+  var cur2=null;
+  DAILY.forEach(function(x,i){
+    if(x.cat!==cur2){cur2=x.cat;var g=document.createElement('h3');g.textContent=DAILY_CATS[x.cat]||x.cat;ls2.appendChild(g)}
+    var bt=document.createElement('button');bt.className='ditem'+(i===dIdx?' on':'');bt.textContent=x.n+'. '+x.title+(i===todayIdx()?'  (اليوم)':'');
+    bt.onclick=function(){openDaily(i)};ls2.appendChild(bt);
+  });
+  b.appendChild(ls2);
+  var sk=streak();if(sk){var st=document.createElement('div');st.className='dsub';st.style.textAlign='center';st.textContent=sk+' روز پیاپی';b.appendChild(st)}
+}
+function closeDaily(){
+  inD=false;$('dview').hidden=true;
+  if(cur){$('pn').hidden=false;$('title').textContent=cur.title}else $('title').textContent='کتابخانه';
+  syncUI();renderDCard();
+}
+// optional override from GitHub: library/daily.json  {"items":[...]}
+fetch(BASE+'daily.json?t='+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){
+  if(j&&Array.isArray(j.items)&&j.items.length&&j.items[0].blocks){DAILY=j.items;renderDCard()}
+}).catch(function(){});
+
+/* ---------- share the app ---------- */
+var srvOn=false;
+function stopSrv(){if(srvOn){srvOn=false;if(window.Native){Native.stopServer();Native.keepOn(false)}}}
+$('bShare').onclick=function(){
+  modal('<h3>ارسال برنامه به دیگران</h3><p class="mu">برنامه را مستقیم از همین گوشی بفرست، بدون اینترنت.</p><button class="pri" id="s1" style="width:100%">ارسال با شیریت، بلوتوث یا Quick Share</button><button class="pri" id="s2" style="width:100%">ارسال با وای‌فای (بدون اینترنت)</button><button class="sec" id="mx" style="width:100%">بستن</button>');
+  $('mx').onclick=closeModal;
+  $('s1').onclick=function(){if(window.Native){Native.shareApp();closeModal()}else toast('فقط داخل اپ کار می‌کند')};
+  $('s2').onclick=startWifi;
+};
+function qrSvg(text,px){
+  try{var q=qrcode(0,'M');q.addData(text);q.make();var h=document.createElement('div');h.innerHTML=q.createSvgTag(5,2);var sv=h.firstChild;if(sv&&sv.style){sv.style.width=px+'px';sv.style.height='auto';sv.style.maxWidth='100%'}return h}catch(e){return document.createElement('div')}
+}
+function wifiEsc(x){return String(x).replace(/([\\;,:"])/g,'\\$1')}
+function startWifi(){
+  if(!window.Native){toast('فقط داخل اپ کار می‌کند');return}
+  srvOn=true;Native.keepOn(true);
+  modal('<h3>در حال ساخت شبکه...</h3><p class="mu">اگر گوشی اجازه‌ی «لوکیشن» یا «دستگاه‌های نزدیک» خواست، «اجازه بده» را بزن.</p><button class="sec" id="mx" style="width:100%">لغو</button>');
+  $('mx').onclick=closeModal;
+  Native.startHotspot();
+}
+window.onHotspot=function(j){
+  if(!srvOn)return;
+  if(j&&j.ok)return showHotspot(j);
+  var why={old:'این گوشی نمی‌تواند خودش شبکه بسازد.',perm:'اجازه‌ی لازم داده نشد یا لوکیشن گوشی خاموش است.',noip:'آدرس شبکه پیدا نشد.'}[j&&j.reason]||'شبکه‌ی خودکار ساخته نشد (شاید هات‌اسپات خود گوشی روشن است).';
+  showManual(why);
+};
+function showHotspot(j){
+  var ips=j.ips.split(','),url='http://'+ips[0]+':'+j.port+'/';
+  modal('<h3>ارسال برنامه</h3><p class="mu">۱) گوشی دوم: دوربین را باز کن و این QR را اسکن کن تا به شبکه وصل شود.</p><div id="q1" style="text-align:center;background:#fff;padding:8px;border-radius:12px"></div><div class="mu" dir="ltr" style="text-align:center" id="nm"></div><p class="mu">۲) بعد از وصل شدن، این QR را اسکن کن (یا آدرس را در مرورگر بزن) تا برنامه دانلود شود.</p><div id="q2" style="text-align:center;background:#fff;padding:8px;border-radius:12px"></div><div id="ur" dir="ltr" style="font-size:19px;font-weight:bold;text-align:center;margin:10px 0"></div><div id="ou" dir="ltr" class="mu" style="text-align:center"></div><button class="dng" id="mx" style="width:100%">توقف و بستن</button>');
+  var wq=j.pass?('WIFI:T:WPA;S:'+wifiEsc(j.ssid)+';P:'+wifiEsc(j.pass)+';;'):('WIFI:T:nopass;S:'+wifiEsc(j.ssid)+';;');
+  $('q1').appendChild(qrSvg(wq,200));$('q2').appendChild(qrSvg(url,200));
+  $('nm').textContent='Wi-Fi: '+j.ssid+(j.pass?'   |   Password: '+j.pass:'');
+  $('ur').textContent=url;
+  if(ips.length>1)$('ou').textContent='or: '+ips.slice(1).map(function(x){return 'http://'+x+':'+j.port+'/'}).join('  ');
+  $('mx').onclick=closeModal;
+}
+function showManual(why){
+  var r=Native.startServer();
+  if(!r){
+    modal('<h3>شبکه پیدا نشد</h3><p class="mu"></p><p class="mu">هات‌اسپات همین گوشی را خودت روشن کن (یا هر دو گوشی را به یک وای‌فای وصل کن) و دوباره امتحان کن.</p><button class="sec" id="mx" style="width:100%">بستن</button>');
+    document.querySelector('#mbox .mu').textContent=why;$('mx').onclick=closeModal;return;
+  }
+  var a=r.split('|'),port=a[0],ips=a[1].split(','),url='http://'+ips[0]+':'+port+'/';
+  modal('<h3>ارسال با وای‌فای</h3><p class="mu"></p><p class="mu">گوشی دیگر باید به همین شبکه وصل باشد (هات‌اسپات این گوشی یا همان وای‌فای). بعد QR را با دوربین اسکن کن، یا این آدرس را در مرورگرش بزن:</p><div id="qr" style="text-align:center;background:#fff;padding:8px;border-radius:12px"></div><div id="ur" dir="ltr" style="font-size:20px;font-weight:bold;text-align:center;margin:10px 0"></div><div id="ou" dir="ltr" class="mu" style="text-align:center"></div><button class="dng" id="mx" style="width:100%">توقف و بستن</button>');
+  document.querySelector('#mbox .mu').textContent=why;
+  $('qr').appendChild(qrSvg(url,230));$('ur').textContent=url;
+  if(ips.length>1)$('ou').textContent='or: '+ips.slice(1).map(function(x){return 'http://'+x+':'+port+'/'}).join('  ');
+  $('mx').onclick=closeModal;
+}
+
 /* ---------- summary view ---------- */
 var inSum=false;
 function openSummary(b){
@@ -269,9 +428,9 @@ $('bSum').onclick=function(){if(cur)openSummary(cur)};
 
 /* ---------- admin: login ---------- */
 function syncUI(){
-  var inReader=!!cur&&!inSum,deep=!!cur||inSum;
+  var inReader=!!cur&&!inSum&&!inD,deep=!!cur||inSum||inD;
   $('back').hidden=!deep;$('bNight').hidden=!inReader;$('bOff').hidden=!inReader;$('bSum').hidden=!inReader;
-  $('bRef').hidden=deep;$('bAdm').hidden=deep;$('fab').hidden=deep||!admin;
+  $('bRef').hidden=deep;$('bShare').hidden=deep;$('bAdm').hidden=deep;$('fab').hidden=deep||!admin;
 }
 $('bAdm').onclick=function(){
   if(admin){
@@ -360,11 +519,12 @@ function doDelete(b){
 window.appBack=function(){
   if(!$('modal').hidden){if(!busy)closeModal();return true}
   if(inSum){closeSummary();return true}
+  if(inD){closeDaily();return true}
   if(cur){closeReader();return true}
   return false;
 };
 
-syncUI();loadBooks();
+syncUI();renderDCard();loadBooks();
 </script>
 </body>
 </html>

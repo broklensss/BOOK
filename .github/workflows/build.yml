@@ -4,6 +4,7 @@ on:
     branches: [main, master]
     paths-ignore:
       - 'library/**'
+      - 'docs/**'
       - 'README.md'
   workflow_dispatch:
 permissions:

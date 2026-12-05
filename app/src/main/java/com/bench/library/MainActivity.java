@@ -1,7 +1,11 @@
 package com.bench.library;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -31,6 +35,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.util.Collections;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
@@ -44,6 +52,9 @@ public class MainActivity extends Activity {
     private WebView web;
     private PdfRenderer renderer;
     private ParcelFileDescriptor pfd;
+    private ApkServer apkServer;
+    private HotspotHelper hotspot;
+    private static final int REQ_PERM = 3;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -233,7 +244,167 @@ public class MainActivity extends Activity {
         } else super.onActivityResult(req, res, data);
     }
 
+    // ---------- sharing the app itself ----------
+
+    private File copyApk() throws IOException {
+        File out = ApkProvider.apkFile(this);
+        copy(new FileInputStream(new File(getApplicationInfo().sourceDir)), new FileOutputStream(out));
+        return out;
+    }
+
+    private String localAddresses() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                String n = ni.getName().toLowerCase();
+                if (!ni.isUp() || ni.isLoopback() || n.startsWith("rmnet") || n.startsWith("ccmni")
+                        || n.startsWith("pdp") || n.startsWith("tun") || n.startsWith("dummy")) continue;
+                for (InetAddress a : Collections.list(ni.getInetAddresses())) {
+                    if (a instanceof Inet4Address && a.isSiteLocalAddress()) {
+                        if (sb.length() > 0) sb.append(',');
+                        sb.append(a.getHostAddress());
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        String[] parts = sb.length() == 0 ? new String[0] : sb.toString().split(",");
+        StringBuilder first = new StringBuilder(), rest = new StringBuilder();
+        for (String ip : parts) {
+            StringBuilder target = ip.endsWith(".1") ? first : rest;
+            if (target.length() > 0) target.append(',');
+            target.append(ip);
+        }
+        if (first.length() > 0 && rest.length() > 0) first.append(',');
+        return first.toString() + rest.toString();
+    }
+
+    private String startServerInternal() throws IOException {
+        if (apkServer != null) apkServer.stop();
+        String ips = localAddresses();
+        if (ips.length() == 0) return "";
+        File f = copyApk();
+        apkServer = new ApkServer(f);
+        int port = apkServer.start();
+        return port + "|" + ips;
+    }
+
+    private void beginHotspot() {
+        if (Build.VERSION.SDK_INT < 26) {
+            js("window.onHotspot&&window.onHotspot({ok:false,reason:'old'})");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 23) {
+            String perm = Build.VERSION.SDK_INT >= 33 ? "android.permission.NEARBY_WIFI_DEVICES"
+                    : Manifest.permission.ACCESS_FINE_LOCATION;
+            if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{perm}, REQ_PERM);
+                return;
+            }
+        }
+        launchHotspot();
+    }
+
+    private void launchHotspot() {
+        if (hotspot == null) hotspot = new HotspotHelper();
+        hotspot.start(this, new HotspotHelper.Result() {
+            @Override
+            public void ok(final String ssid, final String pass) {
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            String r = startServerInternal();
+                            if (r.length() == 0) {
+                                hotspot.stop();
+                                js("window.onHotspot&&window.onHotspot({ok:false,reason:'noip'})");
+                                return;
+                            }
+                            String[] a = r.split("\\|");
+                            JSONObject o = new JSONObject();
+                            o.put("ok", true);
+                            o.put("ssid", ssid);
+                            o.put("pass", pass);
+                            o.put("port", a[0]);
+                            o.put("ips", a[1]);
+                            js("window.onHotspot&&window.onHotspot(" + o.toString() + ")");
+                        } catch (Throwable e) {
+                            hotspot.stop();
+                            js("window.onHotspot&&window.onHotspot({ok:false,reason:'error'})");
+                        }
+                    }
+                }).start();
+            }
+
+            @Override
+            public void fail(String why) {
+                js("window.onHotspot&&window.onHotspot({ok:false,reason:" + JSONObject.quote(why) + "})");
+            }
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        if (req == REQ_PERM) {
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) launchHotspot();
+            else js("window.onHotspot&&window.onHotspot({ok:false,reason:'perm'})");
+        } else super.onRequestPermissionsResult(req, perms, results);
+    }
+
     private class Bridge {
+        @JavascriptInterface
+        public void startHotspot() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    beginHotspot();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void shareApp() {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        copyApk();
+                        final Uri uri = Uri.parse("content://" + ApkProvider.AUTHORITY + "/" + ApkProvider.NAME);
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                Intent i = new Intent(Intent.ACTION_SEND);
+                                i.setType("application/vnd.android.package-archive");
+                                i.putExtra(Intent.EXTRA_STREAM, uri);
+                                i.setClipData(ClipData.newRawUri("apk", uri));
+                                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(Intent.createChooser(i, "BookApp"));
+                            }
+                        });
+                    } catch (Throwable e) {
+                        js("window.toast&&window.toast('ارسال ممکن نشد')");
+                    }
+                }
+            }).start();
+        }
+
+        // returns "port|ip1,ip2" or "" when no network address is available
+        @JavascriptInterface
+        public synchronized String startServer() {
+            try {
+                return startServerInternal();
+            } catch (Throwable e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public synchronized void stopServer() {
+            if (apkServer != null) apkServer.stop();
+            apkServer = null;
+            if (hotspot != null) hotspot.stop();
+        }
+
         @JavascriptInterface
         public void pickPdf() {
             runOnUiThread(new Runnable() {
@@ -299,6 +470,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         synchronized (lock) { closePdf(); }
+        if (apkServer != null) apkServer.stop();
+        if (hotspot != null) hotspot.stop();
         super.onDestroy();
     }
 

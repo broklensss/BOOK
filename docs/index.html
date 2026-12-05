@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دانلود برنامه کتابخانه</title>
+<style>
+:root{--bg:#f4f5f7;--fg:#1c1c1e;--card:#fff;--mut:#6b6b70;--acc:#1f6f54;--bd:#e2e3e6}
+@media (prefers-color-scheme:dark){:root{--bg:#121214;--fg:#ececee;--card:#1c1c1f;--mut:#9a9aa0;--acc:#4cc38a;--bd:#2c2c30}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Noto Naskh Arabic",Tahoma,sans-serif;line-height:1.9}
+main{max-width:520px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:26px;margin:0 0 6px;text-align:center}
+.sub{color:var(--mut);text-align:center;margin:0 0 24px}
+.dl{display:block;background:var(--acc);color:#fff;text-decoration:none;text-align:center;font-size:24px;font-weight:bold;padding:20px 12px;border-radius:18px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.dl small{display:block;font-size:14px;font-weight:normal;opacity:.9}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px 18px;margin-top:18px}
+.card h2{font-size:18px;margin:0 0 8px}
+ol{margin:0;padding:0 22px 0 0}
+li{margin-bottom:8px}
+.qr{text-align:center}
+.qr div.box{display:inline-block;background:#fff;padding:8px;border-radius:12px}
+button{background:transparent;color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:10px 16px;font-size:16px;margin:8px 4px 0}
+.mu{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>برنامه کتابخانه</h1>
+  <p class="sub">برای اندروید ۵ به بالا، رایگان</p>
+
+  <a class="dl" id="dl" href="https://github.com/broklensss/BOOK/releases/latest/download/BookApp.apk">دانلود برنامه<small>BookApp.apk</small></a>
+
+  <div class="card">
+    <h2>چطور نصب کنم؟</h2>
+    <ol>
+      <li>روی دکمه‌ی سبز بالا بزن تا فایل دانلود شود.</li>
+      <li>وقتی دانلود تمام شد، فایل را باز کن (از نوار اعلان یا پوشه‌ی Downloads).</li>
+      <li>اگر گوشی گفت «نصب از این منبع مجاز نیست»، روی <b>تنظیمات</b> بزن، اجازه را روشن کن و برگرد.</li>
+      <li>اگر پیام Play Protect آمد، روی <b>Install anyway</b> (نصب در هر صورت) بزن. برنامه از Play Store نیست و این پیام عادی است.</li>
+      <li>روی <b>نصب</b> بزن و بعد <b>باز کردن</b>.</li>
+    </ol>
+  </div>
+
+  <div class="card qr">
+    <h2>این صفحه را به دیگران بده</h2>
+    <p class="mu">دوستت می‌تواند QR را با دوربین گوشی اسکن کند.</p>
+    <div class="box" id="qr"></div>
+    <div>
+      <button id="share">ارسال لینک</button>
+      <button id="copy">کپی لینک</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>اینترنت ندارم، چه کنم؟</h2>
+    <p style="margin:0">اگر کسی برنامه را دارد، در برنامه دکمه‌ی 📲 را می‌زند و «ارسال با وای‌فای» را انتخاب می‌کند. تو فقط QR را با دوربین اسکن می‌کنی و برنامه بدون اینترنت دانلود می‌شود.</p>
+  </div>
+</main>
+<script src="qrcode.js"></script>
+<script>
+var url=location.href.split('#')[0];
+try{var q=qrcode(0,'M');q.addData(url);q.make();var h=document.getElementById('qr');h.innerHTML=q.createSvgTag(5,2);var sv=h.firstChild;sv.style.width='210px';sv.style.height='auto'}catch(e){}
+document.getElementById('copy').onclick=function(){
+  var b=this;
+  function ok(){b.textContent='کپی شد';setTimeout(function(){b.textContent='کپی لینک'},1500)}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(ok,function(){prompt('لینک:',url)})}
+  else{prompt('لینک:',url)}
+};
+var sb=document.getElementById('share');
+if(navigator.share){sb.onclick=function(){navigator.share({title:'برنامه کتابخانه',url:url}).catch(function(){})}}
+else{sb.style.display='none'}
+</script>
+</body>
+</html>

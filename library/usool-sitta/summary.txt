@@ -1,22 +1,49 @@
 ## الملخص لهذا الكتاب: الأصول الستة
 
 ## مقدمة المؤلف
-@img matn-0.jpg
+@img sharh-01.jpg
+@img sharh-02.jpg
+@img sharh-03.jpg
+@img sharh-04.jpg
+@img sharh-05.jpg
 
 ## الأصل الأول
-@img matn-1.jpg
+@img sharh-06.jpg
+@img sharh-07.jpg
+@img sharh-08.jpg
+@img sharh-09.jpg
+@img sharh-10.jpg
+@img sharh-11.jpg
 
 ## الأصل الثاني
-@img matn-2.jpg
+@img sharh-12.jpg
+@img sharh-13.jpg
+@img sharh-14.jpg
+@img sharh-15.jpg
+@img sharh-16.jpg
 
 ## الأصل الثالث
-@img matn-3.jpg
+@img sharh-17.jpg
+@img sharh-18.jpg
+@img sharh-19.jpg
+@img sharh-20.jpg
 
 ## الأصل الرابع
-@img matn-4.jpg
+@img sharh-21.jpg
+@img sharh-22.jpg
+@img sharh-23.jpg
+@img sharh-24.jpg
+@img sharh-25.jpg
 
 ## الأصل الخامس
-@img matn-5.jpg
+@img sharh-26.jpg
+@img sharh-27.jpg
+@img sharh-28.jpg
+@img sharh-29.jpg
+@img sharh-30.jpg
 
 ## الأصل السادس
-@img matn-6.jpg
+@img sharh-31.jpg
+@img sharh-32.jpg
+@img sharh-33.jpg
+@img sharh-34.jpg

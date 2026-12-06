@@ -181,7 +181,7 @@ function renderSummary(t,s,b){
   s.innerHTML='';var ul=null;
   t.replace(/\r/g,'').split('\n').forEach(function(l){
     l=l.trim();if(!l){ul=null;return}
-    if(l.indexOf('@img ')===0){ul=null;var im=document.createElement('img');im.alt='';im.src=BASE+b.id+'/'+l.slice(5).trim();s.appendChild(im)}
+    if(l.indexOf('@img ')===0){ul=null;var im=document.createElement('img');im.alt='';im.setAttribute('loading','lazy');im.src=BASE+b.id+'/'+l.slice(5).trim();s.appendChild(im)}
     else if(l.indexOf('## ')===0){ul=null;var h=document.createElement('h3');h.textContent=l.slice(3);s.appendChild(h)}
     else if(l.indexOf('- ')===0){if(!ul){ul=document.createElement('ul');s.appendChild(ul)}var li=document.createElement('li');li.textContent=l.slice(2);ul.appendChild(li)}
     else{ul=null;var p=document.createElement('p');p.textContent=l;s.appendChild(p)}
@@ -314,13 +314,14 @@ function renderDaily(){
   var isToday=dIdx===todayIdx();
   var h=document.createElement('h2');h.textContent=it.title;b.appendChild(h);
   var sub=document.createElement('div');sub.className='dsub';
-  sub.textContent=(DAILY_CATS[it.cat]||'')+' - الركن '+it.n+' من '+it.of+(isToday?' - قراءة اليوم':'');b.appendChild(sub);
+  sub.textContent=(DAILY_CATS[it.cat]||'')+' - '+({islam:'الركن',iman:'الركن',shurut:'الشرط',mubtilat:'المبطل',aqida2:'الموضوع'}[it.cat]||'رقم')+' '+it.n+' من '+it.of+(isToday?' - قراءة اليوم':'');b.appendChild(sub);
   it.blocks.forEach(function(k){
     var d=document.createElement('div');d.className='dblk';
-    var l=document.createElement('div');l.className='dlbl';l.textContent=k.k==='ayah'?'من القرآن الكريم':'من السنة النبوية';d.appendChild(l);
+    var l=document.createElement('div');l.className='dlbl';l.textContent={ayah:'من القرآن الكريم',hadith:'من السنة النبوية',matn:'من المتن',note:'من كلام أهل العلم'}[k.k]||'';d.appendChild(l);
     var t=document.createElement('div');t.className='dtx';t.style.fontSize=(parseInt(ls('dsz')||'22',10))+'px';
     if(k.k==='ayah'){t.appendChild(document.createTextNode('﴿ '));addText(t,k.x,k.hl);t.appendChild(document.createTextNode(' ﴾'))}
-    else{t.appendChild(document.createTextNode('« '));addText(t,k.x,k.hl);t.appendChild(document.createTextNode(' »'))}
+    else if(k.k==='hadith'){t.appendChild(document.createTextNode('« '));addText(t,k.x,k.hl);t.appendChild(document.createTextNode(' »'))}
+    else addText(t,k.x,k.hl);
     d.appendChild(t);
     var sr=document.createElement('div');sr.className='dsrc';sr.textContent=k.s;d.appendChild(sr);
     b.appendChild(d);

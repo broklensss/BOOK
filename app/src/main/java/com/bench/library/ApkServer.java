@@ -15,6 +15,8 @@ class ApkServer {
     private final File apk;
     private ServerSocket server;
     private volatile boolean running;
+    volatile int hits, started, done;
+    volatile String lastErr = "";
 
     ApkServer(File apk) {
         this.apk = apk;
@@ -70,12 +72,15 @@ class ApkServer {
     private void handle(Socket c) {
         try {
             c.setSoTimeout(15000);
+            c.setTcpNoDelay(true);
             BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "ISO-8859-1"));
             String line = r.readLine();
             if (line == null) return;
             String l;
             while ((l = r.readLine()) != null && l.length() > 0) { /* skip headers */ }
+            hits++;
             String[] parts = line.split(" ");
+            String method = parts.length > 0 ? parts[0] : "GET";
             String path = parts.length > 1 ? parts[1] : "/";
             OutputStream o = c.getOutputStream();
             if (path.startsWith("/BookApp.apk") && apk.exists()) {
@@ -85,14 +90,22 @@ class ApkServer {
                         + "Content-Disposition: attachment; filename=\"BookApp.apk\"\r\n"
                         + "Connection: close\r\n\r\n";
                 o.write(h.getBytes("ISO-8859-1"));
-                InputStream in = new FileInputStream(apk);
-                try {
-                    byte[] buf = new byte[32768];
-                    int n;
-                    while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
-                } finally {
-                    in.close();
+                if (!method.equals("HEAD")) {
+                    started++;
+                    InputStream in = new FileInputStream(apk);
+                    try {
+                        byte[] buf = new byte[32768];
+                        int n;
+                        while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                    } finally {
+                        in.close();
+                    }
+                    o.flush();
+                    done++;
                 }
+            } else if (!path.equals("/") && !path.startsWith("/?")) {
+                String h = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                o.write(h.getBytes("ISO-8859-1"));
             } else {
                 String body = "<!DOCTYPE html><html dir=\"rtl\" lang=\"fa\"><head><meta charset=\"utf-8\">"
                         + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
@@ -107,10 +120,17 @@ class ApkServer {
                 String h = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n"
                         + "Content-Length: " + b.length + "\r\nConnection: close\r\n\r\n";
                 o.write(h.getBytes("ISO-8859-1"));
-                o.write(b);
+                if (!method.equals("HEAD")) o.write(b);
             }
             o.flush();
-        } catch (IOException ignored) {
+            try {
+                c.shutdownOutput();
+                c.setSoTimeout(1500);
+                while (c.getInputStream().read() >= 0) { /* let the peer finish reading */ }
+            } catch (IOException ignored) {
+            }
+        } catch (IOException e) {
+            lastErr = String.valueOf(e.getMessage());
         } finally {
             try {
                 c.close();

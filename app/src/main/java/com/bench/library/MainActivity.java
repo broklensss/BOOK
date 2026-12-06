@@ -2,6 +2,9 @@ package com.bench.library;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.ContentValues;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -55,6 +58,7 @@ public class MainActivity extends Activity {
     private ApkServer apkServer;
     private HotspotHelper hotspot;
     private static final int REQ_PERM = 3;
+    private static final int REQ_STORAGE = 4;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -343,9 +347,52 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void saveApkNow() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String res = "";
+                try {
+                    File src = copyApk();
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.Downloads.DISPLAY_NAME, "BookApp.apk");
+                        v.put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive");
+                        v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                        Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                        if (u != null) {
+                            copy(new FileInputStream(src), getContentResolver().openOutputStream(u));
+                            res = "Download/BookApp.apk";
+                        }
+                    } else {
+                        File d = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                        d.mkdirs();
+                        copy(new FileInputStream(src), new FileOutputStream(new File(d, "BookApp.apk")));
+                        res = "Download/BookApp.apk";
+                    }
+                } catch (Throwable e) {
+                    res = "";
+                }
+                js("window.onApkSaved&&window.onApkSaved(" + JSONObject.quote(res) + ")");
+            }
+        }).start();
+    }
+
+    private void beginSaveApk() {
+        if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
+            return;
+        }
+        saveApkNow();
+    }
+
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
-        if (req == REQ_PERM) {
+        if (req == REQ_STORAGE) {
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) saveApkNow();
+            else js("window.onApkSaved&&window.onApkSaved('')");
+        } else if (req == REQ_PERM) {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) launchHotspot();
             else js("window.onHotspot&&window.onHotspot({ok:false,reason:'perm'})");
         } else super.onRequestPermissionsResult(req, perms, results);
@@ -396,6 +443,24 @@ public class MainActivity extends Activity {
             } catch (Throwable e) {
                 return "";
             }
+        }
+
+        @JavascriptInterface
+        public void saveApk() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    beginSaveApk();
+                }
+            });
+        }
+
+        // "requests|downloadsStarted|downloadsDone|lastError"
+        @JavascriptInterface
+        public String serverStatus() {
+            ApkServer s = apkServer;
+            if (s == null) return "0|0|0|";
+            return s.hits + "|" + s.started + "|" + s.done + "|" + s.lastErr;
         }
 
         @JavascriptInterface

@@ -361,10 +361,33 @@ fetch(BASE+'daily.json?t='+Date.now()).then(function(r){return r.ok?r.json():nul
 
 /* ---------- share the app ---------- */
 var srvOn=false;
-function stopSrv(){if(srvOn){srvOn=false;if(window.Native){Native.stopServer();Native.keepOn(false)}}}
-$('bShare').onclick=function(){
-  modal('<h3>ارسال برنامه به دیگران</h3><p class="mu">برنامه را مستقیم از همین گوشی بفرست، بدون اینترنت.</p><button class="pri" id="s1" style="width:100%">ارسال با شیریت، بلوتوث یا Quick Share</button><button class="pri" id="s2" style="width:100%">ارسال با وای‌فای (بدون اینترنت)</button><button class="sec" id="mx" style="width:100%">بستن</button>');
+var stT=null;
+function stopSrv(){clearInterval(stT);stT=null;if(srvOn){srvOn=false;if(window.Native){Native.stopServer();Native.keepOn(false)}}}
+function pollStatus(){
+  clearInterval(stT);
+  function tick(){
+    var el=$('st');if(!el||!window.Native||typeof Native.serverStatus!=='function'){clearInterval(stT);return}
+    var a=String(Native.serverStatus()).split('|'),h=+a[0],st=+a[1],dn=+a[2],er=a[3]||'';
+    var t;
+    if(!h)t='هنوز هیچ گوشی‌ای به این گوشی نرسیده است.';
+    else if(!st)t='گوشی دیگر رسید ('+h+' درخواست). دکمه‌ی دانلود را بزن.';
+    else if(st>dn)t='در حال ارسال...';
+    else t='ارسال کامل شد ✓ ('+dn+' بار)';
+    if(er)t+=' | خطا: '+er;
+    el.textContent=t;el.style.color=(dn>0&&st<=dn)?'#1f6f54':'';
+  }
+  tick();stT=setInterval(tick,1000);
+}
+window.onApkSaved=function(path){
+  if(path)modal('<h3>ذخیره شد</h3><p class="mu"></p><button class="pri" id="mx" style="width:100%">باشه</button>');
+  else modal('<h3>ذخیره نشد</h3><p class="mu">گوشی اجازه‌ی ذخیره نداد.</p><button class="sec" id="mx" style="width:100%">بستن</button>');
+  if(path)document.querySelector('#mbox .mu').textContent='فایل برنامه در پوشه‌ی Download ذخیره شد: '+path+'  حالا از برنامه‌ی «فایل‌ها» یا هر برنامه‌ی ارسال (شیریت، بلوتوث و غیره) آن را مثل یک فایل معمولی بفرست.';
   $('mx').onclick=closeModal;
+};
+$('bShare').onclick=function(){
+  modal('<h3>ارسال برنامه به دیگران</h3><p class="mu">برنامه را مستقیم از همین گوشی بفرست، بدون اینترنت.</p><button class="pri" id="s1" style="width:100%">ارسال با شیریت، بلوتوث یا Quick Share</button><button class="pri" id="s2" style="width:100%">ارسال با وای‌فای (بدون اینترنت)</button><button class="pri" id="s3" style="width:100%">ذخیره فایل برنامه در پوشه‌ی Download</button><button class="sec" id="mx" style="width:100%">بستن</button>');
+  $('mx').onclick=closeModal;
+  $('s3').onclick=function(){if(window.Native){Native.saveApk();toast('در حال ذخیره...')}else toast('فقط داخل اپ کار می‌کند')};
   $('s1').onclick=function(){if(window.Native){Native.shareApp();closeModal()}else toast('فقط داخل اپ کار می‌کند')};
   $('s2').onclick=startWifi;
 };
@@ -387,13 +410,13 @@ window.onHotspot=function(j){
 };
 function showHotspot(j){
   var ips=j.ips.split(','),url='http://'+ips[0]+':'+j.port+'/';
-  modal('<h3>ارسال برنامه</h3><p class="mu">۱) گوشی دوم: دوربین را باز کن و این QR را اسکن کن تا به شبکه وصل شود.</p><div id="q1" style="text-align:center;background:#fff;padding:8px;border-radius:12px"></div><div class="mu" dir="ltr" style="text-align:center" id="nm"></div><p class="mu">۲) بعد از وصل شدن، این QR را اسکن کن (یا آدرس را در مرورگر بزن) تا برنامه دانلود شود.</p><div id="q2" style="text-align:center;background:#fff;padding:8px;border-radius:12px"></div><div id="ur" dir="ltr" style="font-size:19px;font-weight:bold;text-align:center;margin:10px 0"></div><div id="ou" dir="ltr" class="mu" style="text-align:center"></div><button class="dng" id="mx" style="width:100%">توقف و بستن</button>');
+  modal('<h3>ارسال برنامه</h3><p class="mu">۱) گوشی دوم: دوربین را باز کن و این QR را اسکن کن تا به شبکه وصل شود.</p><div id="q1" style="text-align:center;background:#fff;padding:8px;border-radius:12px"></div><div class="mu" dir="ltr" style="text-align:center" id="nm"></div><p class="mu">اگر گوشی دوم گفت «این شبکه اینترنت ندارد»، «متصل بماند» را بزن و داده‌ی موبایلش را موقتاً خاموش کن، وگرنه صفحه باز نمی‌شود.</p><p class="mu">۲) بعد از وصل شدن، این QR را اسکن کن (یا آدرس را در مرورگر بزن) تا برنامه دانلود شود.</p><div id="q2" style="text-align:center;background:#fff;padding:8px;border-radius:12px"></div><div id="ur" dir="ltr" style="font-size:19px;font-weight:bold;text-align:center;margin:10px 0"></div><div id="ou" dir="ltr" class="mu" style="text-align:center"></div><div id="st" class="mu" style="text-align:center;font-weight:bold"></div><button class="dng" id="mx" style="width:100%">توقف و بستن</button>');
   var wq=j.pass?('WIFI:T:WPA;S:'+wifiEsc(j.ssid)+';P:'+wifiEsc(j.pass)+';;'):('WIFI:T:nopass;S:'+wifiEsc(j.ssid)+';;');
   $('q1').appendChild(qrSvg(wq,200));$('q2').appendChild(qrSvg(url,200));
   $('nm').textContent='Wi-Fi: '+j.ssid+(j.pass?'   |   Password: '+j.pass:'');
   $('ur').textContent=url;
   if(ips.length>1)$('ou').textContent='or: '+ips.slice(1).map(function(x){return 'http://'+x+':'+j.port+'/'}).join('  ');
-  $('mx').onclick=closeModal;
+  $('mx').onclick=closeModal;pollStatus();
 }
 function showManual(why){
   var r=Native.startServer();
@@ -402,11 +425,11 @@ function showManual(why){
     document.querySelector('#mbox .mu').textContent=why;$('mx').onclick=closeModal;return;
   }
   var a=r.split('|'),port=a[0],ips=a[1].split(','),url='http://'+ips[0]+':'+port+'/';
-  modal('<h3>ارسال با وای‌فای</h3><p class="mu"></p><p class="mu">گوشی دیگر باید به همین شبکه وصل باشد (هات‌اسپات این گوشی یا همان وای‌فای). بعد QR را با دوربین اسکن کن، یا این آدرس را در مرورگرش بزن:</p><div id="qr" style="text-align:center;background:#fff;padding:8px;border-radius:12px"></div><div id="ur" dir="ltr" style="font-size:20px;font-weight:bold;text-align:center;margin:10px 0"></div><div id="ou" dir="ltr" class="mu" style="text-align:center"></div><button class="dng" id="mx" style="width:100%">توقف و بستن</button>');
+  modal('<h3>ارسال با وای‌فای</h3><p class="mu"></p><p class="mu">گوشی دیگر باید به همین شبکه وصل باشد (هات‌اسپات این گوشی یا همان وای‌فای). بعد QR را با دوربین اسکن کن، یا این آدرس را در مرورگرش بزن:</p><div id="qr" style="text-align:center;background:#fff;padding:8px;border-radius:12px"></div><div id="ur" dir="ltr" style="font-size:20px;font-weight:bold;text-align:center;margin:10px 0"></div><div id="ou" dir="ltr" class="mu" style="text-align:center"></div><div id="st" class="mu" style="text-align:center;font-weight:bold"></div><button class="dng" id="mx" style="width:100%">توقف و بستن</button>');
   document.querySelector('#mbox .mu').textContent=why;
   $('qr').appendChild(qrSvg(url,230));$('ur').textContent=url;
   if(ips.length>1)$('ou').textContent='or: '+ips.slice(1).map(function(x){return 'http://'+x+':'+port+'/'}).join('  ');
-  $('mx').onclick=closeModal;
+  $('mx').onclick=closeModal;pollStatus();
 }
 
 /* ---------- summary view ---------- */

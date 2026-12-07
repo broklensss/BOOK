@@ -61,6 +61,14 @@ button.dng{background:var(--dng);color:#fff;border:0}
 .dlbl{color:var(--acc);font-size:14px;font-weight:bold;margin-bottom:4px}
 .dtx{line-height:2.3}
 .dtx mark{background:#ffe9a8;color:#1c1c1e;border-radius:4px;padding:0 3px}
+.w{border-radius:6px;padding:0 2px;cursor:pointer}
+.w.hl{background:#ffe9a8;color:#1c1c1e}
+.w.on{background:#ffb300;color:#000}
+.dhd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.lis{background:var(--acc);color:#fff;border:0;border-radius:18px;padding:6px 14px;font-size:14px}
+.dfa{margin-top:10px;padding-top:8px;border-top:1px dashed var(--bd);font-size:16px;line-height:2.1;font-family:system-ui,Tahoma,sans-serif}
+.dfa b{color:var(--acc);font-size:13px;display:block}
+.dtip{color:var(--mut);font-size:13px;margin:0 0 10px}
 .dsrc{color:var(--mut);font-size:13px;margin-top:6px}
 .dnav{display:flex;gap:8px;margin:14px 0}
 .dnav button{flex:1}
@@ -298,6 +306,38 @@ function renderDCard(){
   var b=document.createElement('button');b.className='dbtn';b.textContent=doneToday()?'دوباره بخوان':'بخوان';b.onclick=function(){openDaily(todayIdx())};r.appendChild(b);
   c.appendChild(r);
 }
+var curTw=null,curWordEl=null;
+function renderWords(el,text,hl){
+  el._tk=[];var hs=hl?text.indexOf(hl):-1,he=hs<0?-1:hs+hl.length;
+  var re=/(\S+)|(\s+)/g,m;
+  while((m=re.exec(text))){
+    if(m[2]){el.appendChild(document.createTextNode(m[2]));continue}
+    var sp=document.createElement('span');sp.className='w'+((hs>=0&&m.index<he&&m.index+m[1].length>hs)?' hl':'');
+    sp.textContent=m[1];el.appendChild(sp);el._tk.push({s:m.index,e:m.index+m[1].length,n:sp});
+    (function(w,node){node.onclick=function(ev){ev.stopPropagation();speakWord(w,node)}})(m[1],sp);
+  }
+}
+function rate(){return ls('dr:slow')==='1'?0.55:0.9}
+function clearOn(){if(curWordEl){curWordEl.classList.remove('on');curWordEl=null}}
+function say(text){
+  if(!window.Native||typeof Native.speak!=='function'){toast('خواندن با صدا فقط داخل اپ کار می‌کند');return false}
+  Native.speak(text,rate());return true;
+}
+function speakWord(w,node){clearOn();curTw=null;if(say(w)){curWordEl=node;node.classList.add('on')}}
+function speakBlock(tw,text){clearOn();curTw=tw;say(text)}
+function stopSay(){clearOn();curTw=null;if(window.Native&&typeof Native.stopSpeak==='function')Native.stopSpeak()}
+window.onSpeakRange=function(s,e){
+  if(!curTw)return;clearOn();
+  for(var i=0;i<curTw._tk.length;i++){var k=curTw._tk[i];if(s>=k.s&&s<k.e){curWordEl=k.n;k.n.classList.add('on');
+    try{k.n.scrollIntoView({block:'center'})}catch(x){}break}}
+};
+window.onSpeakDone=function(){clearOn();curTw=null};
+window.onTts=function(code){
+  if(code==='nolang'){
+    modal('<h3>صدای عربی نصب نیست</h3><p class="mu">برای شنیدن متن، صدای عربی گوشی (Google Text-to-Speech) باید نصب باشد.</p><button class="pri" id="ti" style="width:100%">نصب صدای عربی</button><button class="sec" id="mx" style="width:100%">بستن</button>');
+    $('mx').onclick=closeModal;$('ti').onclick=function(){if(window.Native)Native.ttsInstall()};
+  }else toast('صدا روی این گوشی کار نکرد');
+};
 function addText(el,text,hl){
   var i=hl?text.indexOf(hl):-1;
   if(i<0){el.appendChild(document.createTextNode(text));return}
@@ -306,7 +346,7 @@ function addText(el,text,hl){
   el.appendChild(document.createTextNode(text.slice(i+hl.length)));
 }
 function openDaily(i){
-  dIdx=i;inD=true;closeModal();$('dview').hidden=false;$('pn').hidden=true;
+  stopSay();dIdx=i;inD=true;closeModal();$('dview').hidden=false;$('pn').hidden=true;
   $('title').textContent='القراءة اليومية';syncUI();renderDaily();$('dview').scrollTop=0;
 }
 function renderDaily(){
@@ -317,19 +357,26 @@ function renderDaily(){
   sub.textContent=(DAILY_CATS[it.cat]||'')+' - '+({islam:'الركن',iman:'الركن',shurut:'الشرط',mubtilat:'المبطل',aqida2:'الموضوع'}[it.cat]||'رقم')+' '+it.n+' من '+it.of+(isToday?' - قراءة اليوم':'');b.appendChild(sub);
   it.blocks.forEach(function(k){
     var d=document.createElement('div');d.className='dblk';
-    var l=document.createElement('div');l.className='dlbl';l.textContent={ayah:'من القرآن الكريم',hadith:'من السنة النبوية',matn:'من المتن',note:'من كلام أهل العلم'}[k.k]||'';d.appendChild(l);
+    var hd=document.createElement('div');hd.className='dhd';
+    var l=document.createElement('div');l.className='dlbl';l.style.marginBottom='0';l.textContent={ayah:'من القرآن الكريم',hadith:'من السنة النبوية',matn:'من المتن',note:'من كلام أهل العلم'}[k.k]||'';hd.appendChild(l);
+    var lb=document.createElement('button');lb.className='lis';lb.textContent='گوش بده';hd.appendChild(lb);d.appendChild(hd);
     var t=document.createElement('div');t.className='dtx';t.style.fontSize=(parseInt(ls('dsz')||'22',10))+'px';
-    if(k.k==='ayah'){t.appendChild(document.createTextNode('﴿ '));addText(t,k.x,k.hl);t.appendChild(document.createTextNode(' ﴾'))}
-    else if(k.k==='hadith'){t.appendChild(document.createTextNode('« '));addText(t,k.x,k.hl);t.appendChild(document.createTextNode(' »'))}
-    else addText(t,k.x,k.hl);
+    var tw=document.createElement('span');renderWords(tw,k.x,k.hl);
+    if(k.k==='ayah'){t.appendChild(document.createTextNode('﴿ '));t.appendChild(tw);t.appendChild(document.createTextNode(' ﴾'))}
+    else if(k.k==='hadith'){t.appendChild(document.createTextNode('« '));t.appendChild(tw);t.appendChild(document.createTextNode(' »'))}
+    else t.appendChild(tw);
     d.appendChild(t);
+    (function(tw2,x){lb.onclick=function(){speakBlock(tw2,x)}})(tw,k.x);
+    if(k.fa){var fa=document.createElement('div');fa.className='dfa';var fb=document.createElement('b');fb.textContent='معنی به فارسی';fa.appendChild(fb);fa.appendChild(document.createTextNode(k.fa));d.appendChild(fa)}
     var sr=document.createElement('div');sr.className='dsrc';sr.textContent=k.s;d.appendChild(sr);
     b.appendChild(d);
   });
+  var tip=document.createElement('p');tip.className='dtip';tip.textContent='روی هر کلمه بزن تا خوانده شود. با «گوش بده» کل متن خوانده می‌شود.';b.insertBefore(tip,b.children[2]);
   var row=document.createElement('div');row.className='dnav';
+  var sl=document.createElement('button');sl.className='sec';sl.textContent=ls('dr:slow')==='1'?'آهسته ✓':'آهسته';sl.onclick=function(){ls('dr:slow',ls('dr:slow')==='1'?'0':'1');stopSay();renderDaily()};
   var sm=document.createElement('button');sm.className='sec';sm.textContent='A-';sm.onclick=function(){ls('dsz',String(Math.max(16,parseInt(ls('dsz')||'22',10)-2)));renderDaily()};
   var lg=document.createElement('button');lg.className='sec';lg.textContent='A+';lg.onclick=function(){ls('dsz',String(Math.min(40,parseInt(ls('dsz')||'22',10)+2)));renderDaily()};
-  row.appendChild(sm);row.appendChild(lg);b.appendChild(row);
+  row.appendChild(sl);row.appendChild(sm);row.appendChild(lg);b.appendChild(row);
   if(isToday){
     var dn=document.createElement('button');dn.className='pri';dn.style.width='100%';
     dn.textContent=doneToday()?'امروز را خواندم ✓ (ثبت شده)':'این را خواندم';
@@ -350,7 +397,7 @@ function renderDaily(){
   var sk=streak();if(sk){var st=document.createElement('div');st.className='dsub';st.style.textAlign='center';st.textContent=sk+' روز پیاپی';b.appendChild(st)}
 }
 function closeDaily(){
-  inD=false;$('dview').hidden=true;
+  stopSay();inD=false;$('dview').hidden=true;
   if(cur){$('pn').hidden=false;$('title').textContent=cur.title}else $('title').textContent='کتابخانه';
   syncUI();renderDCard();
 }

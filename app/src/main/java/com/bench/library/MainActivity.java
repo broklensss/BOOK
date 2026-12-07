@@ -9,6 +9,9 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import java.util.Locale;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -57,6 +60,10 @@ public class MainActivity extends Activity {
     private ParcelFileDescriptor pfd;
     private ApkServer apkServer;
     private HotspotHelper hotspot;
+    private TextToSpeech tts;
+    private boolean ttsReady;
+    private String pendingText;
+    private float pendingRate = 0.9f;
     private static final int REQ_PERM = 3;
     private static final int REQ_STORAGE = 4;
 
@@ -406,7 +413,97 @@ public class MainActivity extends Activity {
         } else super.onRequestPermissionsResult(req, perms, results);
     }
 
+    // ---------- text to speech (read aloud) ----------
+
+    private void doSpeak(String text, float rate) {
+        if (tts == null || !ttsReady) return;
+        int r = tts.setLanguage(new Locale("ar"));
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+            js("window.onTts&&window.onTts('nolang')");
+            return;
+        }
+        tts.setSpeechRate(rate);
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "u" + System.nanoTime());
+    }
+
+    private void beginSpeak(String text, float rate) {
+        if (tts == null) {
+            pendingText = text;
+            pendingRate = rate;
+            tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+                @Override
+                public void onInit(int status) {
+                    if (status == TextToSpeech.SUCCESS) {
+                        ttsReady = true;
+                        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                            @Override
+                            public void onStart(String id) {
+                            }
+
+                            @Override
+                            public void onDone(String id) {
+                                js("window.onSpeakDone&&window.onSpeakDone()");
+                            }
+
+                            @Override
+                            public void onError(String id) {
+                                js("window.onSpeakDone&&window.onSpeakDone()");
+                            }
+
+                            @Override
+                            public void onRangeStart(String id, int start, int end, int frame) {
+                                js("window.onSpeakRange&&window.onSpeakRange(" + start + "," + end + ")");
+                            }
+                        });
+                        if (pendingText != null) doSpeak(pendingText, pendingRate);
+                        pendingText = null;
+                    } else {
+                        tts = null;
+                        js("window.onTts&&window.onTts('fail')");
+                    }
+                }
+            });
+        } else {
+            doSpeak(text, rate);
+        }
+    }
+
     private class Bridge {
+        @JavascriptInterface
+        public void speak(final String text, final float rate) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    beginSpeak(text, rate);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopSpeak() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (tts != null) tts.stop();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void ttsInstall() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent i = new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA);
+                        startActivity(i);
+                    } catch (Exception e) {
+                        js("window.toast&&window.toast('تنظیمات صدا را باز کن و صدای عربی را نصب کن')");
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void startHotspot() {
             runOnUiThread(new Runnable() {
@@ -545,6 +642,10 @@ public class MainActivity extends Activity {
         synchronized (lock) { closePdf(); }
         if (apkServer != null) apkServer.stop();
         if (hotspot != null) hotspot.stop();
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+        }
         super.onDestroy();
     }
 

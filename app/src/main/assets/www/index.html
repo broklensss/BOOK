@@ -367,12 +367,12 @@ function pollStatus(){
   clearInterval(stT);
   function tick(){
     var el=$('st');if(!el||!window.Native||typeof Native.serverStatus!=='function'){clearInterval(stT);return}
-    var a=String(Native.serverStatus()).split('|'),h=+a[0],st=+a[1],dn=+a[2],er=a[3]||'';
+    var a=String(Native.serverStatus()).split('|'),h=+a[0],st=+a[1],dn=+a[2],er=a[3]||'',sk=+a[4]||0,tk=+a[5]||0;
     var t;
     if(!h)t='هنوز هیچ گوشی‌ای به این گوشی نرسیده است.';
     else if(!st)t='گوشی دیگر رسید ('+h+' درخواست). دکمه‌ی دانلود را بزن.';
-    else if(st>dn)t='در حال ارسال...';
-    else t='ارسال کامل شد ✓ ('+dn+' بار)';
+    else if(st>dn)t='در حال ارسال... '+sk+' / '+tk+' KB';
+    else t='ارسال کامل شد ✓ ('+dn+' بار، حجم فایل: '+tk+' KB)';
     if(er)t+=' | خطا: '+er;
     el.textContent=t;el.style.color=(dn>0&&st<=dn)?'#1f6f54':'';
   }

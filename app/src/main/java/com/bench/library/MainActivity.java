@@ -293,6 +293,14 @@ public class MainActivity extends Activity {
         return port + "|" + ips;
     }
 
+    private long apkTotalKb() {
+        try {
+            return ApkProvider.apkFile(this).length() / 1024;
+        } catch (Throwable e) {
+            return 0;
+        }
+    }
+
     private void beginHotspot() {
         if (Build.VERSION.SDK_INT < 26) {
             js("window.onHotspot&&window.onHotspot({ok:false,reason:'old'})");
@@ -460,7 +468,7 @@ public class MainActivity extends Activity {
         public String serverStatus() {
             ApkServer s = apkServer;
             if (s == null) return "0|0|0|";
-            return s.hits + "|" + s.started + "|" + s.done + "|" + s.lastErr;
+            return s.hits + "|" + s.started + "|" + s.done + "|" + s.lastErr + "|" + (s.sent / 1024) + "|" + (apkTotalKb());
         }
 
         @JavascriptInterface

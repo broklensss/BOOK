@@ -390,7 +390,7 @@ function renderDaily(){
   var isToday=dIdx===todayIdx();
   var h=document.createElement('h2');h.textContent=it.title;b.appendChild(h);
   var sub=document.createElement('div');sub.className='dsub';
-  sub.textContent=(DAILY_CATS[it.cat]||'')+' - '+({islam:'الركن',iman:'الركن',shurut:'الشرط',mubtilat:'المبطل',aqida2:'الموضوع'}[it.cat]||'رقم')+' '+it.n+' من '+it.of+(isToday?' - قراءة اليوم':'');b.appendChild(sub);
+  sub.textContent=(DAILY_CATS[it.cat]||'')+' - '+({islam:'الركن',iman:'الركن',shurut:'الشرط',lia:'الشرط',nawaqid:'الناقض',mubtilat:'المبطل',aqida2:'الموضوع'}[it.cat]||'رقم')+' '+it.n+' من '+it.of+(isToday?' - قراءة اليوم':'');b.appendChild(sub);
   it.blocks.forEach(function(k){
     var d=document.createElement('div');d.className='dblk';
     var hd=document.createElement('div');hd.className='dhd';

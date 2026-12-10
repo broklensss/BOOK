@@ -30,6 +30,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -64,6 +65,8 @@ public class MainActivity extends Activity {
     private boolean ttsReady;
     private String pendingText;
     private float pendingRate = 0.9f;
+    private float pendingPitch = 1f;
+    private String pendingVoice = "";
     private static final int REQ_PERM = 3;
     private static final int REQ_STORAGE = 4;
 
@@ -415,21 +418,54 @@ public class MainActivity extends Activity {
 
     // ---------- text to speech (read aloud) ----------
 
-    private void doSpeak(String text, float rate) {
+    private void doSpeak(String text, float rate, float pitch, String voice) {
         if (tts == null || !ttsReady) return;
         int r = tts.setLanguage(new Locale("ar"));
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
             js("window.onTts&&window.onTts('nolang')");
             return;
         }
+        if (voice != null && voice.length() > 0) {
+            try {
+                for (android.speech.tts.Voice v : tts.getVoices()) {
+                    if (v.getName().equals(voice)) {
+                        tts.setVoice(v);
+                        break;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        tts.setPitch(pitch);
         tts.setSpeechRate(rate);
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "u" + System.nanoTime());
     }
 
-    private void beginSpeak(String text, float rate) {
+    private void listVoices() {
+        JSONArray arr = new JSONArray();
+        try {
+            if (tts != null && ttsReady) {
+                for (android.speech.tts.Voice v : tts.getVoices()) {
+                    if (v.getLocale() != null && "ar".equals(v.getLocale().getLanguage())) {
+                        JSONObject o = new JSONObject();
+                        o.put("n", v.getName());
+                        o.put("l", v.getLocale().toString());
+                        o.put("net", v.isNetworkConnectionRequired());
+                        arr.put(o);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        js("window.onVoices&&window.onVoices(" + arr.toString() + ")");
+    }
+
+    private void beginSpeak(String text, float rate, float pitch, String voice) {
         if (tts == null) {
             pendingText = text;
             pendingRate = rate;
+            pendingPitch = pitch;
+            pendingVoice = voice;
             tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
                 @Override
                 public void onInit(int status) {
@@ -455,7 +491,8 @@ public class MainActivity extends Activity {
                                 js("window.onSpeakRange&&window.onSpeakRange(" + start + "," + end + ")");
                             }
                         });
-                        if (pendingText != null) doSpeak(pendingText, pendingRate);
+                        if (pendingText != null && pendingText.length() > 0) doSpeak(pendingText, pendingRate, pendingPitch, pendingVoice);
+                        else listVoices();
                         pendingText = null;
                     } else {
                         tts = null;
@@ -464,17 +501,28 @@ public class MainActivity extends Activity {
                 }
             });
         } else {
-            doSpeak(text, rate);
+            doSpeak(text, rate, pitch, voice);
         }
     }
 
     private class Bridge {
         @JavascriptInterface
-        public void speak(final String text, final float rate) {
+        public void speak(final String text, final float rate, final float pitch, final String voice) {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    beginSpeak(text, rate);
+                    beginSpeak(text, rate, pitch, voice);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void listVoices() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (tts == null) beginSpeak("", 1f, 1f, "");
+                    else MainActivity.this.listVoices();
                 }
             });
         }

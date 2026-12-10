@@ -306,29 +306,46 @@ function renderDCard(){
   var b=document.createElement('button');b.className='dbtn';b.textContent=doneToday()?'دوباره بخوان':'بخوان';b.onclick=function(){openDaily(todayIdx())};r.appendChild(b);
   c.appendChild(r);
 }
-var curTw=null,curWordEl=null;
-function renderWords(el,text,hl){
-  el._tk=[];var hs=hl?text.indexOf(hl):-1,he=hs<0?-1:hs+hl.length;
-  var re=/(\S+)|(\s+)/g,m;
+var curTw=null,curWordEl=null,aud=null,audQ=[],audBtn=null;
+function renderWords(el,text,hl,tt,canTap){
+  el._tk=[];el._say='';var hs=hl?text.indexOf(hl):-1,he=hs<0?-1:hs+hl.length;
+  var re=/(\S+)|(\s+)/g,m,ti=0;
   while((m=re.exec(text))){
     if(m[2]){el.appendChild(document.createTextNode(m[2]));continue}
+    var spoken=(tt&&ti<tt.length)?tt[ti]:m[1];ti++;
     var sp=document.createElement('span');sp.className='w'+((hs>=0&&m.index<he&&m.index+m[1].length>hs)?' hl':'');
-    sp.textContent=m[1];el.appendChild(sp);el._tk.push({s:m.index,e:m.index+m[1].length,n:sp});
-    (function(w,node){node.onclick=function(ev){ev.stopPropagation();speakWord(w,node)}})(m[1],sp);
+    sp.textContent=m[1];el.appendChild(sp);
+    var tk={s:m.index,e:m.index+m[1].length,n:sp,ss:-1,se:-1};
+    if(spoken){if(el._say)el._say+=' ';tk.ss=el._say.length;el._say+=spoken;tk.se=el._say.length}
+    el._tk.push(tk);
+    if(canTap&&spoken)(function(w,node){node.onclick=function(ev){ev.stopPropagation();speakWord(w,node)}})(spoken,sp);
   }
 }
 function rate(){return ls('dr:slow')==='1'?0.55:0.9}
+function pitch(){return ls('dr:male')==='0'?1.0:0.72}
 function clearOn(){if(curWordEl){curWordEl.classList.remove('on');curWordEl=null}}
 function say(text){
   if(!window.Native||typeof Native.speak!=='function'){toast('خواندن با صدا فقط داخل اپ کار می‌کند');return false}
-  Native.speak(text,rate());return true;
+  stopAud();Native.speak(text,rate(),pitch(),ls('dr:voice')||'');return true;
 }
 function speakWord(w,node){clearOn();curTw=null;if(say(w)){curWordEl=node;node.classList.add('on')}}
-function speakBlock(tw,text){clearOn();curTw=tw;say(text)}
-function stopSay(){clearOn();curTw=null;if(window.Native&&typeof Native.stopSpeak==='function')Native.stopSpeak()}
+function speakBlock(tw){clearOn();curTw=tw;say(tw._say)}
+function pad3(n){return ('000'+n).slice(-3)}
+function stopAud(){if(aud){try{aud.pause()}catch(e){}aud=null}audQ=[];if(audBtn){audBtn.textContent=audBtn._lbl;audBtn=null}}
+function playAyat(refs,btn){
+  if(audBtn===btn){stopAud();return}
+  stopSay();stopAud();audQ=refs.slice();audBtn=btn;btn.textContent='توقف';
+  (function next(){
+    var r=audQ.shift();if(!r||audBtn!==btn){stopAud();return}
+    aud=new Audio('https://everyayah.com/data/Alafasy_128kbps/'+pad3(r[0])+pad3(r[1])+'.mp3');
+    aud.onended=next;aud.onerror=function(){toast('برای شنیدن تلاوت، اینترنت لازم است');stopAud()};
+    var pr=aud.play();if(pr&&pr.catch)pr.catch(function(){toast('پخش نشد');stopAud()});
+  })();
+}
+function stopSay(){clearOn();curTw=null;stopAud();if(window.Native&&typeof Native.stopSpeak==='function')Native.stopSpeak()}
 window.onSpeakRange=function(s,e){
   if(!curTw)return;clearOn();
-  for(var i=0;i<curTw._tk.length;i++){var k=curTw._tk[i];if(s>=k.s&&s<k.e){curWordEl=k.n;k.n.classList.add('on');
+  for(var i=0;i<curTw._tk.length;i++){var k=curTw._tk[i];if(k.ss>=0&&s>=k.ss&&s<k.se){curWordEl=k.n;k.n.classList.add('on');
     try{k.n.scrollIntoView({block:'center'})}catch(x){}break}}
 };
 window.onSpeakDone=function(){clearOn();curTw=null};
@@ -337,6 +354,25 @@ window.onTts=function(code){
     modal('<h3>صدای عربی نصب نیست</h3><p class="mu">برای شنیدن متن، صدای عربی گوشی (Google Text-to-Speech) باید نصب باشد.</p><button class="pri" id="ti" style="width:100%">نصب صدای عربی</button><button class="sec" id="mx" style="width:100%">بستن</button>');
     $('mx').onclick=closeModal;$('ti').onclick=function(){if(window.Native)Native.ttsInstall()};
   }else toast('صدا روی این گوشی کار نکرد');
+};
+function showVoice(){
+  if(!window.Native||typeof Native.listVoices!=='function'){toast('فقط داخل اپ کار می‌کند');return}
+  modal('<h3>صدای خواندن</h3><p class="mu">این صدا برای حدیث و متن‌هاست. آیه‌های قرآن با صدای قاری پخش می‌شوند.</p><button class="pri" id="vm" style="width:100%"></button><p class="mu">صدای دیگر را امتحان کن (هر کدام را بزنی، یک نمونه می‌خواند):</p><div id="vl" class="mu">در حال پیدا کردن صداها...</div><button class="sec" id="vd" style="width:100%">صدای پیش‌فرض گوشی</button><button class="sec" id="vi" style="width:100%">نصب صدای عربی</button><button class="sec" id="mx" style="width:100%">بستن</button>');
+  function lab(){$('vm').textContent=ls('dr:male')==='0'?'صدای مردانه (کلفت‌تر): خاموش':'صدای مردانه (کلفت‌تر): روشن ✓'}
+  lab();$('vm').onclick=function(){ls('dr:male',ls('dr:male')==='0'?'1':'0');lab()};
+  $('vd').onclick=function(){ls('dr:voice','');toast('صدای پیش‌فرض')};
+  $('vi').onclick=function(){Native.ttsInstall()};$('mx').onclick=closeModal;
+  Native.listVoices();
+}
+window.onVoices=function(list){
+  var el=$('vl');if(!el)return;el.innerHTML='';
+  if(!list.length){el.textContent='صدای عربی پیدا نشد. «نصب صدای عربی» را بزن.';return}
+  list.forEach(function(v,i){
+    var b=document.createElement('button');b.className='sec';b.style.width='100%';b.style.margin='3px 0';
+    b.textContent='صدا '+(i+1)+(v.net?' (آنلاین)':'')+' | '+v.l;
+    b.onclick=function(){ls('dr:voice',v.n);Native.speak('بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ',rate(),pitch(),v.n);toast('صدا '+(i+1)+' انتخاب شد')};
+    el.appendChild(b);
+  });
 };
 function addText(el,text,hl){
   var i=hl?text.indexOf(hl):-1;
@@ -359,24 +395,27 @@ function renderDaily(){
     var d=document.createElement('div');d.className='dblk';
     var hd=document.createElement('div');hd.className='dhd';
     var l=document.createElement('div');l.className='dlbl';l.style.marginBottom='0';l.textContent={ayah:'من القرآن الكريم',hadith:'من السنة النبوية',matn:'من المتن',note:'من كلام أهل العلم'}[k.k]||'';hd.appendChild(l);
-    var lb=document.createElement('button');lb.className='lis';lb.textContent='گوش بده';hd.appendChild(lb);d.appendChild(hd);
+    var lb=document.createElement('button');lb.className='lis';lb._lbl=(k.k==='ayah'&&k.ref)?'تلاوت (قاری)':'گوش بده';lb.textContent=lb._lbl;hd.appendChild(lb);d.appendChild(hd);
     var t=document.createElement('div');t.className='dtx';t.style.fontSize=(parseInt(ls('dsz')||'22',10))+'px';
-    var tw=document.createElement('span');renderWords(tw,k.x,k.hl);
+    var tw=document.createElement('span');renderWords(tw,k.x,k.hl,k.tt,k.k!=='ayah');
     if(k.k==='ayah'){t.appendChild(document.createTextNode('﴿ '));t.appendChild(tw);t.appendChild(document.createTextNode(' ﴾'))}
     else if(k.k==='hadith'){t.appendChild(document.createTextNode('« '));t.appendChild(tw);t.appendChild(document.createTextNode(' »'))}
     else t.appendChild(tw);
     d.appendChild(t);
-    (function(tw2,x){lb.onclick=function(){speakBlock(tw2,x)}})(tw,k.x);
+    (function(tw2,kk,btn){btn.onclick=function(){if(kk.k==='ayah'&&kk.ref)playAyat(kk.ref,btn);else speakBlock(tw2)}})(tw,k,lb);
+    if(k.k==='ayah'&&k.part){var pn=document.createElement('div');pn.className='dsrc';pn.textContent='این آیه جزئی از آیه است؛ قاری کل آیه را می‌خواند.';d.appendChild(pn)}
     if(k.fa){var fa=document.createElement('div');fa.className='dfa';var fb=document.createElement('b');fb.textContent='معنی به فارسی';fa.appendChild(fb);fa.appendChild(document.createTextNode(k.fa));d.appendChild(fa)}
     var sr=document.createElement('div');sr.className='dsrc';sr.textContent=k.s;d.appendChild(sr);
     b.appendChild(d);
   });
-  var tip=document.createElement('p');tip.className='dtip';tip.textContent='روی هر کلمه بزن تا خوانده شود. با «گوش بده» کل متن خوانده می‌شود.';b.insertBefore(tip,b.children[2]);
+  var tip=document.createElement('p');tip.className='dtip';tip.textContent='آیه‌ها را با «تلاوت» از صدای قاری بشنو. حدیث و متن‌ها را با «گوش بده» بشنو؛ روی هر کلمه‌ی آن‌ها بزنی همان کلمه خوانده می‌شود.';b.insertBefore(tip,b.children[2]);
   var row=document.createElement('div');row.className='dnav';
+  var vb=document.createElement('button');vb.className='sec';vb.textContent='صدا';vb.onclick=showVoice;
   var sl=document.createElement('button');sl.className='sec';sl.textContent=ls('dr:slow')==='1'?'آهسته ✓':'آهسته';sl.onclick=function(){ls('dr:slow',ls('dr:slow')==='1'?'0':'1');stopSay();renderDaily()};
   var sm=document.createElement('button');sm.className='sec';sm.textContent='A-';sm.onclick=function(){ls('dsz',String(Math.max(16,parseInt(ls('dsz')||'22',10)-2)));renderDaily()};
   var lg=document.createElement('button');lg.className='sec';lg.textContent='A+';lg.onclick=function(){ls('dsz',String(Math.min(40,parseInt(ls('dsz')||'22',10)+2)));renderDaily()};
-  row.appendChild(sl);row.appendChild(sm);row.appendChild(lg);b.appendChild(row);
+  row.appendChild(vb);row.appendChild(sl);row.appendChild(sm);row.appendChild(lg);b.appendChild(row);
+  var cr=document.createElement('p');cr.className='dtip';cr.style.textAlign='center';cr.textContent='تلاوت: مشاری العفاسی، از everyayah.com';b.appendChild(cr);
   if(isToday){
     var dn=document.createElement('button');dn.className='pri';dn.style.width='100%';
     dn.textContent=doneToday()?'امروز را خواندم ✓ (ثبت شده)':'این را خواندم';

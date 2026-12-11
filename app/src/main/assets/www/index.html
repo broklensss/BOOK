@@ -29,6 +29,14 @@ button.dng{background:var(--dng);color:#fff;border:0}
 .ct{padding:8px 10px 10px;font-size:14px;line-height:1.5;min-height:3.4em}
 .bar{height:3px;background:var(--bd)}.bar i{display:block;height:100%;background:var(--acc)}
 .del{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:16px;width:34px;height:34px;font-size:15px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;-webkit-overflow-scrolling:touch}
+.chip{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:18px;padding:6px 14px;font-size:14px}
+.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.gh{grid-column:1/-1;font-size:15px;font-weight:bold;color:var(--acc);margin:10px 2px 0}
+.gh:first-child{margin-top:0}
+.ed{position:absolute;top:6px;left:46px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:16px;width:34px;height:34px;font-size:15px}
+.cb{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.cb .chip{padding:4px 11px;font-size:13px}
 #fab{position:fixed;bottom:20px;right:20px;width:58px;height:58px;border-radius:29px;background:var(--acc);color:#fff;border:0;font-size:30px;box-shadow:0 3px 10px rgba(0,0,0,.3);z-index:9}
 #reader{position:fixed;top:52px;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#d9d9dc}
 #reader.night{background:#000}
@@ -111,6 +119,7 @@ body.fs:not(.chrome) #sview{top:0}
 <main id="home">
   <div id="dcard"></div>
   <input id="q" placeholder="جستجو...">
+  <div id="chips" class="chips" hidden></div>
   <div id="msg"></div>
   <div id="grid"></div>
   <div id="dbg"></div>
@@ -170,22 +179,59 @@ function loadBooks(){
     else{books=[];render();$('msg').textContent='بارگذاری نشد: '+e.message+(err?' / '+err:'');dbg('error')}
   });
 }
+var CAT=ls('cat')||'';
+var NOCAT='__none';
+function catOf(b){return (b.cat||'').trim()}
+function cats(){var seen={},out=[];books.forEach(function(b){var c=catOf(b);if(c&&!seen[c]){seen[c]=1;out.push(c)}});return out}
+function renderChips(){
+  var el=$('chips'),cs=cats();el.innerHTML='';
+  if(!cs.length){el.hidden=true;CAT='';return}
+  el.hidden=false;
+  var hasNo=books.some(function(b){return !catOf(b)});
+  if(CAT&&CAT!==NOCAT&&cs.indexOf(CAT)<0)CAT='';
+  if(CAT===NOCAT&&!hasNo)CAT='';
+  function chip(label,val){
+    var b=document.createElement('button');b.className='chip'+(CAT===val?' on':'');b.textContent=label;
+    b.onclick=function(){CAT=val;ls('cat',val);render()};el.appendChild(b);
+  }
+  chip('همه','');cs.forEach(function(c){chip(c,c)});if(hasNo)chip('بدون دسته',NOCAT);
+}
+function mkCard(b){
+  var c=document.createElement('div');c.className='card';
+  var cv=document.createElement('div');cv.className='cover';
+  var im=document.createElement('img');im.alt='';im.src=b.cover?BASE+b.id+'/'+b.cover:pageUrl(b,1);cv.appendChild(im);c.appendChild(cv);
+  var t=document.createElement('div');t.className='ct';t.textContent=b.title;c.appendChild(t);
+  var p=parseFloat(ls('pos:'+b.id)||0);
+  if(p>0.01){var bar=document.createElement('div');bar.className='bar';var i=document.createElement('i');i.style.width=Math.round(p*100)+'%';bar.appendChild(i);c.appendChild(bar)}
+  if(b.summary){var sb=document.createElement('button');sb.className='sbtn';sb.textContent='ملخص الكتاب';sb.onclick=function(e){e.stopPropagation();openSummary(b)};c.appendChild(sb)}
+  c.onclick=function(){openBook(b)};
+  if(admin){
+    var d=document.createElement('button');d.className='del';d.innerHTML='&#128465;';d.onclick=function(e){e.stopPropagation();askDelete(b)};c.appendChild(d);
+    var ed=document.createElement('button');ed.className='ed';ed.innerHTML='&#9998;';ed.onclick=function(e){e.stopPropagation();askEdit(b)};c.appendChild(ed);
+  }
+  return c;
+}
 function render(){
+  renderChips();
   var f=$('q').value.trim().toLowerCase(),g=$('grid');g.innerHTML='';
-  var list=books.filter(function(b){return (b.title||'').toLowerCase().indexOf(f)>-1});
-  $('msg').textContent=list.length?'':(books.length?'نتیجه‌ای پیدا نشد':'هنوز کتابی اضافه نشده');
-  list.forEach(function(b){
-    var c=document.createElement('div');c.className='card';
-    var cv=document.createElement('div');cv.className='cover';
-    var im=document.createElement('img');im.alt='';im.src=b.cover?BASE+b.id+'/'+b.cover:pageUrl(b,1);cv.appendChild(im);c.appendChild(cv);
-    var t=document.createElement('div');t.className='ct';t.textContent=b.title;c.appendChild(t);
-    var p=parseFloat(ls('pos:'+b.id)||0);
-    if(p>0.01){var bar=document.createElement('div');bar.className='bar';var i=document.createElement('i');i.style.width=Math.round(p*100)+'%';bar.appendChild(i);c.appendChild(bar)}
-    if(b.summary){var sb=document.createElement('button');sb.className='sbtn';sb.textContent='ملخص الكتاب';sb.onclick=function(e){e.stopPropagation();openSummary(b)};c.appendChild(sb)}
-    c.onclick=function(){openBook(b)};
-    if(admin){var d=document.createElement('button');d.className='del';d.innerHTML='&#128465;';d.onclick=function(e){e.stopPropagation();askDelete(b)};c.appendChild(d)}
-    g.appendChild(c);
+  var list=books.filter(function(b){
+    if((b.title||'').toLowerCase().indexOf(f)<0)return false;
+    if(CAT===NOCAT)return !catOf(b);
+    if(CAT)return catOf(b)===CAT;
+    return true;
   });
+  $('msg').textContent=list.length?'':(books.length?'نتیجه‌ای پیدا نشد':'هنوز کتابی اضافه نشده');
+  var cs=cats();
+  if(!CAT&&cs.length){
+    // all books, grouped by category (uncategorized last)
+    var groups=cs.concat(['']);
+    groups.forEach(function(gc){
+      var items=list.filter(function(b){return catOf(b)===gc});
+      if(!items.length)return;
+      var h=document.createElement('div');h.className='gh';h.textContent=gc||'بدون دسته';g.appendChild(h);
+      items.forEach(function(b){g.appendChild(mkCard(b))});
+    });
+  }else list.forEach(function(b){g.appendChild(mkCard(b))});
 }
 $('q').oninput=render;
 $('bRef').onclick=function(){if(cur)return;loadBooks()};
@@ -621,16 +667,52 @@ $('bAdm').onclick=function(){
 };
 if(admin){gh('GET','').then(function(j){if(!(j.permissions&&j.permissions.push))throw 0}).catch(function(e){if(e&&e.status===401){TOKEN='';ls('tok',null);admin=false;syncUI();render()}})}
 
+/* ---------- category field (add / edit) ---------- */
+function catField(){
+  var cs=cats();
+  return '<input id="bc" maxlength="60" placeholder="دسته‌بندی (اختیاری، هر اسمی بنویس)">'+
+    (cs.length?'<div class="mu">دسته‌های موجود:</div><div class="cb" id="cb"></div>':'');
+}
+function wireCat(val){
+  var inp=$('bc');inp.value=val||'';
+  var cb=$('cb');if(!cb)return;
+  cats().forEach(function(c){
+    var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=c;
+    b.onclick=function(){inp.value=c};cb.appendChild(b);
+  });
+}
+function cleanCat(v){return String(v||'').replace(/\s+/g,' ').trim().slice(0,60)}
+
+/* ---------- admin: edit book (name + category) ---------- */
+function askEdit(b){
+  modal('<h3>ویرایش کتاب</h3><input id="bt" maxlength="120" placeholder="نام کتاب">'+catField()+'<div class="er" id="er"></div><button class="pri" id="go">ذخیره</button> <button class="sec" id="mx">لغو</button>');
+  $('bt').value=b.title||'';wireCat(catOf(b));
+  $('mx').onclick=closeModal;
+  $('go').onclick=function(){
+    var t=$('bt').value.trim(),c=cleanCat($('bc').value);
+    if(!t){$('er').textContent='نام کتاب را بنویس';return}
+    $('go').disabled=true;$('er').textContent='در حال ذخیره...';busy=true;
+    updateIndex(function(arr){
+      return arr.map(function(x){if(x.id===b.id){x.title=t;if(c)x.cat=c;else delete x.cat}return x});
+    }).then(function(){
+      busy=false;b.title=t;if(c)b.cat=c;else delete b.cat;
+      ls('idx',JSON.stringify(books));closeModal();render();toast('ذخیره شد');
+    }).catch(function(e){
+      busy=false;$('go').disabled=false;$('er').textContent='ذخیره نشد: '+String((e&&e.message)||e).replace(/</g,'');
+    });
+  };
+}
+
 /* ---------- admin: add book ---------- */
 $('fab').onclick=function(){if(window.Native)Native.pickPdf();else toast('فقط داخل اپ کار می‌کند')};
 window.onPdf=function(name,count){
   if(!name||!count){toast('فایل PDF باز نشد');return}
-  modal('<h3>افزودن کتاب</h3><p class="mu">تعداد صفحه: '+count+'</p><input id="bt" placeholder="نام کتاب"><div class="er" id="er"></div><button class="pri" id="go">شروع آپلود</button> <button class="sec" id="mx">لغو</button>');
-  $('bt').value=name.replace(/\.pdf$/i,'');
+  modal('<h3>افزودن کتاب</h3><p class="mu">تعداد صفحه: '+count+'</p><input id="bt" maxlength="120" placeholder="نام کتاب">'+catField()+'<div class="er" id="er"></div><button class="pri" id="go">شروع آپلود</button> <button class="sec" id="mx">لغو</button>');
+  $('bt').value=name.replace(/\.pdf$/i,'');wireCat('');
   $('mx').onclick=closeModal;
-  $('go').onclick=function(){var t=$('bt').value.trim();if(!t){$('er').textContent='نام کتاب را بنویس';return}startUpload(t,count)};
+  $('go').onclick=function(){var t=$('bt').value.trim();if(!t){$('er').textContent='نام کتاب را بنویس';return}startUpload(t,count,cleanCat($('bc').value))};
 };
-function startUpload(title,count){
+function startUpload(title,count,cat){
   var id='b'+Date.now().toString(36),w=0,h=0,i=0;stopFlag=false;busy=true;
   if(window.Native)Native.keepOn(true);
   modal('<h3>در حال آپلود</h3><p class="mu">برنامه را نبند و از صفحه خارج نشو.</p><div class="pb"><i id="pf"></i></div><div class="mu" id="pt">0 / '+count+'</div><div class="er" id="er"></div><button class="sec" id="mx">لغو</button>');
@@ -652,7 +734,7 @@ function startUpload(title,count){
   }
   function finish(){
     $('pt').textContent='در حال ثبت کتاب...';
-    var entry={id:id,title:title,count:count,w:w,h:h,added:Date.now()};
+    var entry={id:id,title:title,count:count,w:w,h:h,added:Date.now()};if(cat)entry.cat=cat;
     updateIndex(function(arr){arr.push(entry);return arr}).then(function(){
       end();closeModal();toast('کتاب اضافه شد');books.push(entry);ls('idx',JSON.stringify(books));render();loadBooks();
     }).catch(fail);

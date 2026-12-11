@@ -346,12 +346,32 @@ function renderDCard(){
   c.appendChild(r);
 }
 var curTw=null,curWordEl=null,aud=null,audQ=[],audBtn=null;
+/* Arabic voices clip the name of Allah ("Alla"). Spell the long vowel out in the spoken text only
+   (اللَّهُ -> اللَّاهُ). Undiacritized forms get vowels added first. The shown text is not touched. */
+function fixAllah(t){
+  return String(t==null?'':t).replace(/\S+/g,function(w){
+    var base=w.replace(/[ً-ٰٟـ]/g,'').replace(/[^ء-يٱ]/g,'').replace(/ٱ/g,'ا');
+    var m=base.match(/^([وف]?)([بكت]?)(ا?)لله(م?)$/);
+    if(!m)return w;
+    if(/ّ/.test(w)&&!m[4])return w.replace(/(ل[ً-ٰٟ]*ّ[ً-ٰٟ]*)(?=ه)/,'$1ا');
+    var lead=(w.match(/^[^ء-يٱ]*/)||[''])[0],trail=(w.match(/[^ء-يٱً-ٰٟ]*$/)||[''])[0];
+    var pre=(m[1]?m[1]+'َ':'')+(m[2]?m[2]+(m[2]==='ب'?'ِ':'َ'):'');
+    if(m[4])return lead+pre+(m[3]||'ا')+'للَّاهُمَّ'+trail;
+    var vm=w.match(/ه([ً-ٰٟ]*)/),v=vm?vm[1].replace(/ّ/g,''):'';
+    var core;
+    if(m[2])core=m[3]+'للَّاه';
+    else if(!m[3])core='لِلَّاه';
+    else core='اللَّاه';
+    if(!v&&(m[2]||!m[3]||m[1]==='و'))v='ِ';
+    return lead+pre+core+v+trail;
+  });
+}
 function renderWords(el,text,hl,tt,canTap){
   el._tk=[];el._say='';var hs=hl?text.indexOf(hl):-1,he=hs<0?-1:hs+hl.length;
   var re=/(\S+)|(\s+)/g,m,ti=0;
   while((m=re.exec(text))){
     if(m[2]){el.appendChild(document.createTextNode(m[2]));continue}
-    var spoken=(tt&&ti<tt.length)?tt[ti]:m[1];ti++;
+    var spoken=fixAllah((tt&&ti<tt.length)?tt[ti]:m[1]);ti++;
     var sp=document.createElement('span');sp.className='w'+((hs>=0&&m.index<he&&m.index+m[1].length>hs)?' hl':'');
     sp.textContent=m[1];el.appendChild(sp);
     var tk={s:m.index,e:m.index+m[1].length,n:sp,ss:-1,se:-1};
@@ -409,7 +429,7 @@ window.onVoices=function(list){
   list.forEach(function(v,i){
     var b=document.createElement('button');b.className='sec';b.style.width='100%';b.style.margin='3px 0';
     b.textContent='صدا '+(i+1)+(v.net?' (آنلاین)':'')+' | '+v.l;
-    b.onclick=function(){ls('dr:voice',v.n);Native.speak('بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ',rate(),pitch(),v.n);toast('صدا '+(i+1)+' انتخاب شد')};
+    b.onclick=function(){ls('dr:voice',v.n);Native.speak(fixAllah('بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ'),rate(),pitch(),v.n);toast('صدا '+(i+1)+' انتخاب شد')};
     el.appendChild(b);
   });
 };

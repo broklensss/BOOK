@@ -32,6 +32,10 @@ button.dng{background:var(--dng);color:#fff;border:0}
 #fab{position:fixed;bottom:20px;right:20px;width:58px;height:58px;border-radius:29px;background:var(--acc);color:#fff;border:0;font-size:30px;box-shadow:0 3px 10px rgba(0,0,0,.3);z-index:9}
 #reader{position:fixed;top:52px;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#d9d9dc}
 #reader.night{background:#000}
+body.fs header{display:none}
+body.fs.chrome header{display:flex}
+body.fs #reader{top:0}
+body.fs #pn{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 .pgbox{position:relative;width:100%;background:#fff;margin:0 0 3px}
 .pgbox img{position:absolute;top:0;left:0;width:100%;height:100%}
 #reader.night .pgbox{filter:invert(1) hue-rotate(180deg)}
@@ -215,11 +219,19 @@ function openBook(b){
   }
   if(b.summary){fetch(BASE+b.id+'/'+b.summary+'?t='+Date.now()).then(function(x){return x.ok?x.text():''}).then(function(t){if(t&&cur===b)renderSummary(t,sm,b)}).catch(function(){})}
   $('home').hidden=true;r.hidden=false;$('pn').hidden=false;
+  document.body.classList.add('fs');document.body.classList.remove('chrome');
+  if(window.Native&&typeof Native.fullscreen==='function')Native.fullscreen(true);
+  if(!ls('fs:hint')){ls('fs:hint','1');toast('برای نمایش منو، یک‌بار روی صفحه بزن')}
   $('title').textContent=b.title;syncUI();
   var ratio=parseFloat(ls('pos:'+b.id)||0);
   setTimeout(function(){var pgs=$('pages');if(cur!==b||!pgs)return;r.scrollTop=ratio*pgs.scrollHeight;upd()},60);
 }
+function exitFs(){
+  document.body.classList.remove('fs');document.body.classList.remove('chrome');
+  if(window.Native&&typeof Native.fullscreen==='function')Native.fullscreen(false);
+}
 function closeReader(){
+  exitFs();
   if(io){io.disconnect();io=null}
   inSum=false;$('sview').hidden=true;cur=null;$('reader').hidden=true;$('reader').innerHTML='';$('pn').hidden=true;$('home').hidden=false;
   $('title').textContent='کتابخانه';syncUI();render();
@@ -228,6 +240,9 @@ var st=null;
 $('reader').addEventListener('scroll',function(){
   upd();if(st||!cur)return;var id=cur.id;
   st=setTimeout(function(){st=null;var r=$('reader'),m=$('pages').scrollHeight;if(m>0)ls('pos:'+id,String(Math.min(1,r.scrollTop/m)))},400);
+});
+$('reader').addEventListener('click',function(){
+  if(!cur||inSum||inD)return;document.body.classList.toggle('chrome');
 });
 $('back').onclick=function(){if(inSum)closeSummary();else if(inD)closeDaily();else closeReader()};
 $('bNight').onclick=function(){var r=$('reader'),n=r.className==='night';r.className=n?'':'night';ls('night',n?'0':'1')};
@@ -382,7 +397,7 @@ function addText(el,text,hl){
   el.appendChild(document.createTextNode(text.slice(i+hl.length)));
 }
 function openDaily(i){
-  stopSay();dIdx=i;inD=true;closeModal();$('dview').hidden=false;$('pn').hidden=true;
+  stopSay();dIdx=i;inD=true;document.body.classList.add('chrome');closeModal();$('dview').hidden=false;$('pn').hidden=true;
   $('title').textContent='القراءة اليومية';syncUI();renderDaily();$('dview').scrollTop=0;
 }
 function renderDaily(){
@@ -522,7 +537,7 @@ function showManual(why){
 var inSum=false;
 function openSummary(b){
   if(!b.summary){toast('ملخصی برای این کتاب نیست');return}
-  inSum=true;closeModal();$('sview').hidden=false;$('sview').scrollTop=0;$('pn').hidden=true;
+  inSum=true;document.body.classList.add('chrome');closeModal();$('sview').hidden=false;$('sview').scrollTop=0;$('pn').hidden=true;
   $('title').textContent='ملخص الكتاب';syncUI();
   var bx=$('sbox');bx.innerHTML='';var w=document.createElement('p');w.textContent='در حال بارگذاری...';bx.appendChild(w);
   fetch(BASE+b.id+'/'+b.summary+'?t='+Date.now()).then(function(x){if(!x.ok)throw 0;return x.text()}).then(function(t){if(inSum)renderSummary(t,bx,b)}).catch(function(){

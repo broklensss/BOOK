@@ -21,6 +21,7 @@ import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import android.util.Base64;
+import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -61,6 +62,7 @@ public class MainActivity extends Activity {
     private ParcelFileDescriptor pfd;
     private ApkServer apkServer;
     private HotspotHelper hotspot;
+    private boolean fsOn;
     private TextToSpeech tts;
     private boolean ttsReady;
     private String pendingText;
@@ -416,6 +418,34 @@ public class MainActivity extends Activity {
         } else super.onRequestPermissionsResult(req, perms, results);
     }
 
+    // ---------- full screen reading ----------
+
+    private void applyFs(boolean on) {
+        fsOn = on;
+        View d = getWindow().getDecorView();
+        if (on) {
+            if (Build.VERSION.SDK_INT >= 28) {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                getWindow().setAttributes(lp);
+            }
+            d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        } else {
+            d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && fsOn) applyFs(true);
+    }
+
     // ---------- text to speech (read aloud) ----------
 
     private void doSpeak(String text, float rate, float pitch, String voice) {
@@ -506,6 +536,16 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        @JavascriptInterface
+        public void fullscreen(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    applyFs(on);
+                }
+            });
+        }
+
         @JavascriptInterface
         public void speak(final String text, final float rate, final float pitch, final String voice) {
             runOnUiThread(new Runnable() {

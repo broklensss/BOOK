@@ -50,6 +50,12 @@ body.fs #pn{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 #reader.night .sumbox img{filter:invert(1) hue-rotate(180deg)}
 #reader.night .sumbox{background:#111;color:#ddd}
 #reader.night .sumbox h3{color:#4cc38a}
+.simg{min-height:75vw;background:#eee;margin:0 0 14px}
+.simg.ok{min-height:0;background:none}
+.simg.bad{min-height:70px}
+.sumbox .simg img{display:block;width:100%;height:auto;margin:0;background:#fff}
+body.fs.chrome #sview,body.fs.chrome #dview{top:calc(52px + env(safe-area-inset-top,0px))}
+body.fs:not(.chrome) #sview{top:0}
 #sview{position:fixed;top:52px;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff;z-index:8}
 .sbtn{display:block;width:calc(100% - 20px);margin:0 10px 10px;padding:8px;border-radius:8px;border:1px solid var(--acc);background:transparent;color:var(--acc);font-size:13px}
 #dcard{background:linear-gradient(135deg,#1f6f54,#2f8f6e);color:#fff;border-radius:16px;padding:14px 16px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
@@ -189,11 +195,24 @@ var io=null;
 function boxH(){return cur?$('pages').scrollHeight/cur.count:1}
 function pageNow(){var r=$('reader');if(!cur)return 1;var n=Math.floor((r.scrollTop+r.clientHeight*0.3)/boxH())+1;return Math.max(1,Math.min(cur.count,n))}
 function upd(){if(!cur)return;var r=$('reader'),s=$('sum'),inSum=!s.hidden&&(r.scrollTop+r.clientHeight*0.3)>=s.offsetTop;$('pn').textContent=inSum?'الملخص':pageNow()+' / '+cur.count}
+function sumImg(src){
+  var d=document.createElement('div');d.className='simg';
+  function go(){
+    var tries=0,im=new Image();im.alt='';
+    im.onload=function(){d.className='simg ok'};
+    im.onerror=function(){if(tries++<3)setTimeout(function(){im.src=src+'?r='+tries},1500);else d.className='simg bad'};
+    d.appendChild(im);im.src=src;
+  }
+  if(typeof window.IntersectionObserver==='function'){
+    var o=new IntersectionObserver(function(es){if(es[0].isIntersecting){o.disconnect();go()}},{rootMargin:'1200px 0px'});o.observe(d);
+  }else go();
+  return d;
+}
 function renderSummary(t,s,b){
   s.innerHTML='';var ul=null;
   t.replace(/\r/g,'').split('\n').forEach(function(l){
     l=l.trim();if(!l){ul=null;return}
-    if(l.indexOf('@img ')===0){ul=null;var im=document.createElement('img');im.alt='';im.setAttribute('loading','lazy');im.src=BASE+b.id+'/'+l.slice(5).trim();s.appendChild(im)}
+    if(l.indexOf('@img ')===0){ul=null;s.appendChild(sumImg(BASE+b.id+'/'+l.slice(5).trim()))}
     else if(l.indexOf('## ')===0){ul=null;var h=document.createElement('h3');h.textContent=l.slice(3);s.appendChild(h)}
     else if(l.indexOf('- ')===0){if(!ul){ul=document.createElement('ul');s.appendChild(ul)}var li=document.createElement('li');li.textContent=l.slice(2);ul.appendChild(li)}
     else{ul=null;var p=document.createElement('p');p.textContent=l;s.appendChild(p)}
@@ -261,6 +280,11 @@ $('bOff').onclick=function(){
     im.src=pageUrl(b,k);
   }
   next();next();next();
+  if(b.summary)fetch(BASE+b.id+'/'+b.summary+'?t='+Date.now()).then(function(x){return x.ok?x.text():''}).then(function(t){
+    var u=(t.match(/^@img .+$/gm)||[]).map(function(l){return BASE+b.id+'/'+l.slice(5).trim()}),k=0;
+    function nx(){if(k>=u.length)return;var im=new Image();im.onload=im.onerror=nx;im.src=u[k++]}
+    nx();nx();
+  }).catch(function(){});
 };
 
 /* ---------- admin: GitHub API ---------- */
@@ -451,7 +475,7 @@ function renderDaily(){
   var sk=streak();if(sk){var st=document.createElement('div');st.className='dsub';st.style.textAlign='center';st.textContent=sk+' روز پیاپی';b.appendChild(st)}
 }
 function closeDaily(){
-  stopSay();inD=false;$('dview').hidden=true;
+  stopSay();inD=false;$('dview').hidden=true;document.body.classList.remove('chrome');
   if(cur){$('pn').hidden=false;$('title').textContent=cur.title}else $('title').textContent='کتابخانه';
   syncUI();renderDCard();
 }
@@ -544,8 +568,9 @@ function openSummary(b){
     bx.innerHTML='';var p=document.createElement('p');p.textContent='ملخص بارگذاری نشد. اتصال اینترنت را بررسی کن.';bx.appendChild(p);
   });
 }
+$('sview').addEventListener('click',function(){if(inSum)document.body.classList.toggle('chrome')});
 function closeSummary(){
-  inSum=false;$('sview').hidden=true;
+  inSum=false;$('sview').hidden=true;document.body.classList.remove('chrome');
   if(cur){$('pn').hidden=false;$('title').textContent=cur.title}else $('title').textContent='کتابخانه';
   syncUI();
 }

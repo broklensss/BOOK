@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>کتابخانه</title>
 <style>
 :root{--bg:#f4f5f7;--fg:#1c1c1e;--card:#fff;--mut:#6b6b70;--acc:#1f6f54;--bd:#e2e3e6;--dng:#c0392b}
@@ -33,7 +33,7 @@ button.dng{background:var(--dng);color:#fff;border:0}
 #reader{position:fixed;top:52px;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#d9d9dc}
 #reader.night{background:#000}
 body.fs header{display:none}
-body.fs.chrome header{display:flex}
+body.fs.chrome header{display:flex;height:calc(52px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
 body.fs #reader{top:0}
 body.fs #pn{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 .pgbox{position:relative;width:100%;background:#fff;margin:0 0 3px}
@@ -220,7 +220,7 @@ function openBook(b){
   if(b.summary){fetch(BASE+b.id+'/'+b.summary+'?t='+Date.now()).then(function(x){return x.ok?x.text():''}).then(function(t){if(t&&cur===b)renderSummary(t,sm,b)}).catch(function(){})}
   $('home').hidden=true;r.hidden=false;$('pn').hidden=false;
   document.body.classList.add('fs');document.body.classList.remove('chrome');
-  if(window.Native&&typeof Native.fullscreen==='function')Native.fullscreen(true);
+  if(window.Native&&typeof Native.fullscreen==='function'){Native.fullscreen(true);setTimeout(function(){if(cur===b&&document.body.classList.contains('fs'))Native.fullscreen(true)},350)}
   if(!ls('fs:hint')){ls('fs:hint','1');toast('برای نمایش منو، یک‌بار روی صفحه بزن')}
   $('title').textContent=b.title;syncUI();
   var ratio=parseFloat(ls('pos:'+b.id)||0);

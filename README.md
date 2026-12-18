@@ -9,3 +9,11 @@ For a brand-new repo, copy an initial index.json into library/ once.
 (`https://t.me/s/<channel>`, set `TG_CHANNEL` in the workflow) and keeps the latest posts in `library/news.json`.
 Run it once by hand: GitHub > Actions > "Fetch channel news" > Run workflow.
 It only works for public channels that have the web preview enabled. If the repo has no activity for 60 days GitHub pauses scheduled runs; re-enable them in the Actions tab.
+
+### Channel news via a Telegram account (when the channel has no web preview)
+`.github/workflows/news.yml` runs `.github/scripts/fetch_news_tg.py` (Telethon). One-time setup:
+1. Use a SECONDARY Telegram account and join the channel with it.
+2. Get `api_id` / `api_hash` at https://my.telegram.org.
+3. On your PC run `tools/make_session.py`; put its output in the repo secret `TG_SESSION`
+   (plus secrets `TG_API_ID`, `TG_API_HASH`). Never share the session text.
+`fetch_news.py` (web preview reader) is kept for channels that do have a public preview.

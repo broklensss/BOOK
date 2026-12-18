@@ -12,11 +12,16 @@ jobs:
   news:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Read the Telegram channel preview
+      - uses: actions/checkout@v5
+      - name: Install Telethon
+        run: pip install telethon
+      - name: Read the Telegram channel
         env:
           TG_CHANNEL: DarAltowhid_online
-        run: python3 .github/scripts/fetch_news.py
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION: ${{ secrets.TG_SESSION }}
+        run: python3 .github/scripts/fetch_news_tg.py
       - name: Commit if changed
         run: |
           git config user.name "news-bot"

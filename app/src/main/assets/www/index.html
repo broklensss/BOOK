@@ -382,7 +382,7 @@ $('bOff').onclick=function(){
 
 /* ---------- admin: GitHub API ---------- */
 function gh(m,p,body,tok){
-  return fetch(API+p,{method:m,headers:{'Authorization':'Bearer '+(tok||TOKEN),'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){
+  return fetch(API+p,{method:m,cache:'no-store',headers:{'Authorization':'Bearer '+(tok||TOKEN),'Accept':'application/vnd.github+json','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined}).then(function(r){
     return r.text().then(function(t){
       var j={};try{j=JSON.parse(t)}catch(x){}
       if(!r.ok){var e=new Error(j.message||('HTTP '+r.status));e.status=r.status;throw e}

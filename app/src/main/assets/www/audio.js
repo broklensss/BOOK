@@ -289,7 +289,7 @@ function updateAudio(fn, n) {
     if (o.sha) body.sha = o.sha;
     return gh('PUT', '/contents/library/audio.json', body).then(function () { return res; });
   }).catch(function (e) {
-    if ((e.status === 409 || e.status === 422) && n < 3) return updateAudio(fn, n + 1);
+    if ((e.status === 409 || e.status === 422) && n < 4) return wait(1500 * (n + 1)).then(function () { return updateAudio(fn, n + 1); });
     throw e;
   });
 }
@@ -448,15 +448,18 @@ function uploadAudio(sh, title, ext, size) {
   }
   function send() {
     $('pt').textContent = 'در حال ارسال به گیتهاب... (ممکن است چند دقیقه طول بکشد)'; $('pf').style.width = '60%';
-    var b64 = parts.join(''); parts = null;
+    var b64 = parts.join(''); parts = null; var fileSent = false;
     var iv = setInterval(function () { var w = parseFloat($('pf') ? $('pf').style.width : 100) || 100; if ($('pf') && w < 95) $('pf').style.width = (w + 1) + '%'; }, Math.max(1000, size / 1048576 * 400));
     putFile(path, b64, 'add audio', 0).then(function () {
-      clearInterval(iv); $('pt').textContent = 'در حال ثبت در فهرست...'; $('pf').style.width = '98%';
+      fileSent = true; clearInterval(iv); $('pt').textContent = 'در حال ثبت در فهرست...'; $('pf').style.width = '98%';
       var tr = { id: tid, t: title, u: sid + '/' + tid + '.' + ext, s: size };
       return updateAudio(function (o) { var s = shOf(o, sid); if (s) { shTracks(s); s.tracks.push(tr); } return o; });
     }).then(function (res) {
       end(); AUD = res; ls('aud:idx', JSON.stringify(res)); closeModal(); afterAudioChange(); toast('صوتی اضافه شد');
-    }).catch(function (e) { clearInterval(iv); fail(e); });
+    }).catch(function (e) {
+      clearInterval(iv);
+      fail(fileSent ? new Error('فایل آپلود شد ولی در فهرست ثبت نشد (' + ((e && e.message) || e) + '). «همگام‌سازی پوشه» را بزن تا اضافه شود.') : e);
+    });
   }
   step();
 }

@@ -40,6 +40,23 @@ button.dng{background:var(--dng);color:#fff;border:0}
 .tabs{display:flex;gap:6px;margin:0 0 12px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:4px}
 .tabs button{flex:1;border:0;background:transparent;color:var(--fg);font-size:15px;padding:9px 0;border-radius:9px}
 .tabs button.on{background:var(--acc);color:#fff}
+.tabs button{position:relative;font-size:14px}
+.tabs .dot{display:inline-block;width:8px;height:8px;border-radius:4px;background:#e0342b;margin-inline-start:5px;vertical-align:middle}
+.nhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 12px}
+.nti{font-size:17px;font-weight:bold;line-height:1.5}
+.nhead button{margin:0;font-size:13px;padding:7px 11px;flex:none}
+.npost{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.npost.nw{border-color:var(--acc)}
+.nh{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin-bottom:6px}
+.nbadge{background:#e0342b;color:#fff;border-radius:8px;padding:1px 8px;font-size:11px}
+.nimg{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin:0 0 8px}
+.nt{font-size:15px;line-height:1.9;white-space:pre-wrap;word-break:break-word}
+.nmore{background:none;border:0;color:var(--acc);font-size:13px;padding:2px 0;margin:2px 0}
+.nm{font-size:12px;color:var(--mut);margin-top:4px}
+.ngo{margin:8px 0 0;font-size:13px;padding:7px 12px}
+.nblock{margin:14px 0 4px}.nblock h3{font-size:15px;margin:0 0 8px}
+.nsrc{text-align:center;margin:8px 0 20px;font-size:12px}
+.shnew{background:#e0342b;color:#fff;border-radius:8px;padding:1px 8px;font-size:11px;margin-inline-start:6px;vertical-align:middle}
 #amsg{color:var(--mut);text-align:center;margin:30px 0;line-height:1.8}
 .shc{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:10px}
 .shc:active{background:var(--bd)}
@@ -154,7 +171,7 @@ body.fs:not(.chrome) #sview{top:0}
   <button class="ib" id="bAdm">&#9881;</button>
 </header>
 <main id="home">
-  <div class="tabs"><button id="tBooks" class="on">&#128218; الكتب</button><button id="tAud">&#127911; الصوتيات</button></div>
+  <div class="tabs"><button id="tBooks" class="on">&#128218; الكتب</button><button id="tAud">&#127911; الصوتيات</button><button id="tNews">&#128227; الأخبار</button></div>
   <div id="bkwrap">
     <div id="dcard"></div>
     <input id="q" placeholder="جستجو...">
@@ -163,6 +180,7 @@ body.fs:not(.chrome) #sview{top:0}
     <div id="grid"></div>
   </div>
   <div id="alist" hidden></div>
+  <div id="nlist" hidden></div>
   <div id="dbg"></div>
 </main>
 <div id="reader" hidden></div>
@@ -281,7 +299,7 @@ function render(){
   }else list.forEach(function(b){g.appendChild(mkCard(b))});
 }
 $('q').oninput=render;
-$('bRef').onclick=function(){if(cur)return;loadBooks();if(window.loadAudio)loadAudio()};
+$('bRef').onclick=function(){if(cur)return;loadBooks();if(window.loadAudio)loadAudio();if(window.loadNews)loadNews()};
 
 /* ---------- reader ---------- */
 var io=null;
@@ -711,7 +729,7 @@ function syncUI(){
   var inReader=!!cur&&!inSum&&!inD,deep=!!cur||inSum||inD||inAud;
   document.body.classList.toggle('rd',!!cur||inSum||inD);
   $('back').hidden=!deep;$('bNight').hidden=!inReader;$('bOff').hidden=!inReader;$('bSum').hidden=!inReader;
-  $('bRef').hidden=deep;$('bShare').hidden=deep;$('bAdm').hidden=deep;$('fab').hidden=deep||!admin;
+  $('bRef').hidden=deep;$('bShare').hidden=deep;$('bAdm').hidden=deep;$('fab').hidden=deep||!admin||(typeof aTab!=='undefined'&&aTab==='news');
 }
 $('bAdm').onclick=function(){
   if(admin){
@@ -845,5 +863,6 @@ window.appBack=function(){
 syncUI();renderDCard();loadBooks();
 </script>
 <script src="audio.js"></script>
+<script src="news.js"></script>
 </body>
 </html>

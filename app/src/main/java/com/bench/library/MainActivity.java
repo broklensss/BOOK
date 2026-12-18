@@ -748,6 +748,21 @@ public class MainActivity extends Activity {
             });
         }
 
+        // opens a Telegram link in the Telegram app / browser (only t.me links are allowed)
+        @JavascriptInterface
+        public void openUrl(final String url) {
+            if (url == null || !url.startsWith("https://t.me/")) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void pickAudio() {
             runOnUiThread(new Runnable() {

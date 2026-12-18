@@ -1,7 +1,7 @@
 /* ---------- الصوتيات: sheikhs, ordered tracks, player ---------- */
 /* Data lives in library/audio.json  {"sheikhs":[{"id","name","tracks":[{"id","t":title,"u":path-or-url,"s":bytes}]}]}
    "u" is either a full http(s) link or a path under library/audio/ (e.g. "s1abc/t9x.mp3"). */
-var AUD = { sheikhs: [] }, aTab = ls('tab') === 'aud' ? 'aud' : 'books', curSh = null;
+var AUD = { sheikhs: [] }, aTab = (ls('tab') === 'aud' || ls('tab') === 'news') ? ls('tab') : 'books', curSh = null;
 var AP = new Audio();
 AP.preload = 'none';
 var ap = { sh: null, i: -1, tid: null, rate: parseFloat(ls('aud:rate')) || 1, sleepT: null, sleepMin: 0, lastSave: 0, wantPos: 0 };
@@ -60,8 +60,13 @@ function setTab(t) {
   aTab = t; ls('tab', t);
   $('tBooks').classList.toggle('on', t === 'books');
   $('tAud').classList.toggle('on', t === 'aud');
-  $('bkwrap').hidden = t === 'aud';
+  $('tNews').classList.toggle('on', t === 'news');
+  $('bkwrap').hidden = t !== 'books';
   $('alist').hidden = t !== 'aud';
+  $('nlist').hidden = t !== 'news';
+  if (t === 'news' && window.newsOpened) newsOpened();
+  if (window.updDots) updDots();
+  syncUI();
 }
 $('tBooks').onclick = function () { setTab('books'); };
 $('tAud').onclick = function () { setTab('aud'); };
@@ -83,6 +88,8 @@ function renderAudio() {
     var n = document.createElement('div'); n.className = 'shn'; n.textContent = sh.name;
     var s = document.createElement('div'); s.className = 'shs';
     s.textContent = tr.length + ' صوتية' + (done ? '  ·  ' + done + ' شنیده شد' : '');
+    var nn = window.newsBadge ? newsBadge(sh) : 0;
+    if (nn) { var nb = document.createElement('span'); nb.className = 'shnew'; nb.textContent = 'خبر جدید'; n.appendChild(nb); }
     bd.appendChild(n); bd.appendChild(s); c.appendChild(ic); c.appendChild(bd);
     c.onclick = function () { openSheikh(sh.id); };
     el.appendChild(c);
@@ -96,6 +103,7 @@ function openSheikh(id) {
   $('aview').hidden = false; $('pn').hidden = true;
   $('title').textContent = sh.name;
   syncUI(); renderSheikh(); $('aview').scrollTop = 0;
+  if (window.newsMarkSheikh) setTimeout(function () { if (curSh === sh) newsMarkSheikh(sh); }, 1500);
 }
 function closeAud() {
   inAud = false; curSh = null; $('aview').hidden = true;
@@ -133,6 +141,8 @@ function renderSheikh() {
     hint.textContent = 'پوشه‌ی گیتهاب این شیخ: library/audio/' + sh.id + '  (فایل‌ها را آنجا بریز و «همگام‌سازی پوشه» را بزن)';
     box.appendChild(hint);
   }
+
+  if (window.newsBlock) { var nbk = newsBlock(sh); if (nbk) box.appendChild(nbk); }
 
   if (!tr.length) {
     var e = document.createElement('div'); e.id = 'amsg'; e.textContent = 'هنوز صوتی‌ای برای این شیخ نیست.'; box.appendChild(e); return;
@@ -309,13 +319,14 @@ function newId(p) { return p + Date.now().toString(36) + Math.floor(Math.random(
 function shOf(o, id) { for (var i = 0; i < o.sheikhs.length; i++) if (o.sheikhs[i].id === id) return o.sheikhs[i]; return null; }
 
 function askSheikh(sh) {
-  modal('<h3>' + (sh ? 'ویرایش نام شیخ' : 'شیخ جدید') + '</h3><input id="sn" maxlength="120" placeholder="نام شیخ (هر اسمی که می‌خواهی)"><div class="er" id="er"></div><button class="pri" id="go">ذخیره</button> <button class="sec" id="mx">لغو</button>');
-  $('sn').value = sh ? sh.name : ''; $('mx').onclick = closeModal;
+  modal('<h3>' + (sh ? 'ویرایش شیخ' : 'شیخ جدید') + '</h3><input id="sn" maxlength="120" placeholder="نام شیخ (هر اسمی که می‌خواهی)"><input id="sk" maxlength="200" placeholder="کلمات کلیدی برای پیدا کردن پست‌های کانال (اختیاری، با ویرگول)"><div class="er" id="er"></div><button class="pri" id="go">ذخیره</button> <button class="sec" id="mx">لغو</button>');
+  $('sn').value = sh ? sh.name : ''; $('sk').value = sh && sh.kw ? sh.kw : ''; $('mx').onclick = closeModal;
   $('go').onclick = function () {
     var n = $('sn').value.replace(/\s+/g, ' ').trim(); if (!n) { $('er').textContent = 'نام را بنویس'; return; }
     $('go').disabled = true; $('er').textContent = 'در حال ذخیره...';
-    if (sh) { var id = sh.id; saveAudio(function (o) { var s = shOf(o, id); if (s) s.name = n; return o; }, 'ذخیره شد').then(function (ok) { if (ok && curSh) $('title').textContent = curSh.name; }); }
-    else { var nid = newId('s'); saveAudio(function (o) { o.sheikhs.push({ id: nid, name: n, tracks: [] }); return o; }, 'شیخ اضافه شد').then(function (ok) { if (ok && findSh(nid)) openSheikh(nid); }); }
+    var kw = $('sk').value.replace(/\s+/g, ' ').trim();
+    if (sh) { var id = sh.id; saveAudio(function (o) { var s = shOf(o, id); if (s) { s.name = n; if (kw) s.kw = kw; else delete s.kw; } return o; }, 'ذخیره شد').then(function (ok) { if (ok && curSh) $('title').textContent = curSh.name; }); }
+    else { var nid = newId('s'); saveAudio(function (o) { var ns = { id: nid, name: n, tracks: [] }; if (kw) ns.kw = kw; o.sheikhs.push(ns); return o; }, 'شیخ اضافه شد').then(function (ok) { if (ok && findSh(nid)) openSheikh(nid); }); }
   };
 }
 function askDelSheikh(sh) {

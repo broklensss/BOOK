@@ -44,6 +44,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -57,6 +58,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.local";
     private static final String RAW = "raw.githubusercontent.com";
     private static final int REQ_PDF = 2;
+    private static final int REQ_AUDIO = 3;
 
     private final Object lock = new Object();
     private WebView web;
@@ -83,6 +85,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
         s.setSupportZoom(true);
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
@@ -111,7 +114,7 @@ public class MainActivity extends Activity {
         String h = u.getHost();
         if (HOST.equals(h)) return asset(u);
         String p = u.getPath();
-        if (RAW.equals(h) && p != null && p.contains("/library/")) return proxy(u, p);
+        if (RAW.equals(h) && p != null && p.contains("/library/") && !p.contains("/library/audio/")) return proxy(u, p);
         return null;
     }
 
@@ -245,8 +248,48 @@ public class MainActivity extends Activity {
         }
     }
 
+    private File audioFile() {
+        return new File(getCacheDir(), "pick.audio");
+    }
+
+    private void openAudio(Uri u) {
+        String name = "audio";
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(u, null, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                int ix = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (ix >= 0) name = c.getString(ix);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        try {
+            File f = audioFile();
+            copy(getContentResolver().openInputStream(u), new FileOutputStream(f));
+            js("window.onAudioPicked&&window.onAudioPicked(" + JSONObject.quote(name) + "," + f.length() + ")");
+        } catch (Throwable e) {
+            js("window.onAudioPicked&&window.onAudioPicked(null,0)");
+        }
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_AUDIO) {
+            if (res != RESULT_OK || data == null || data.getData() == null) {
+                js("window.onAudioPicked&&window.onAudioPicked(null,0)");
+                return;
+            }
+            final Uri au = data.getData();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    openAudio(au);
+                }
+            }).start();
+            return;
+        }
         if (req == REQ_PDF) {
             if (res != RESULT_OK || data == null || data.getData() == null) {
                 js("window.onPdf&&window.onPdf(null,0)");
@@ -698,6 +741,52 @@ public class MainActivity extends Activity {
                     }
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void pickAudio() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                    i.setType("audio/*");
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    try {
+                        startActivityForResult(Intent.createChooser(i, "Audio"), REQ_AUDIO);
+                    } catch (Exception e) {
+                        web.evaluateJavascript("window.onAudioPicked&&window.onAudioPicked(null,0)", null);
+                    }
+                }
+            });
+        }
+
+        // base64 of bytes [off, off+len) of the picked audio file ("" on failure)
+        @JavascriptInterface
+        public String audioChunk(int off, int len) {
+            RandomAccessFile r = null;
+            try {
+                r = new RandomAccessFile(audioFile(), "r");
+                r.seek(off);
+                byte[] buf = new byte[len];
+                int n = 0;
+                while (n < len) {
+                    int k = r.read(buf, n, len - n);
+                    if (k < 0) break;
+                    n += k;
+                }
+                if (n < len) {
+                    byte[] t = new byte[n];
+                    System.arraycopy(buf, 0, t, 0, n);
+                    buf = t;
+                }
+                return Base64.encodeToString(buf, Base64.NO_WRAP);
+            } catch (Throwable t) {
+                return "";
+            } finally {
+                if (r != null) {
+                    try { r.close(); } catch (IOException ignored) { }
+                }
+            }
         }
 
         // returns "width:height:base64jpeg" or "" on failure

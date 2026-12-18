@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 
 CHANNEL = os.environ.get('TG_CHANNEL', 'DarAltowhid_online')
@@ -22,10 +23,30 @@ UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/124.0 Safari/537.36')
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def fail(msg):
+    # "::error::" shows the reason in the Annotations box of the GitHub run page
+    print('::error title=Telegram channel::%s' % msg)
+    print('ERROR: %s' % msg)
+    sys.exit(1)
+
+
 def fetch(url):
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Language': 'fa,ar;q=0.9,en;q=0.5'})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return r.read().decode('utf-8', 'replace')
+    try:
+        with urllib.request.build_opener(NoRedirect).open(req, timeout=30) as r:
+            return r.read().decode('utf-8', 'replace')
+    except urllib.error.HTTPError as e:
+        if 300 <= e.code < 400:
+            fail('t.me redirected %s to %s. This means the channel has NO public web preview '
+                 '(the owner turned it off), so its posts cannot be read this way.' % (url, e.headers.get('Location')))
+        fail('t.me answered HTTP %d for %s' % (e.code, url))
+    except Exception as e:
+        fail('could not reach %s: %s' % (url, e))
 
 
 def clean_text(raw):
@@ -107,15 +128,16 @@ def main():
             page = pages[n]
         else:
             url = 'https://t.me/s/%s' % CHANNEL + ('?before=%d' % before if before else '')
-            try:
-                page = fetch(url)
-            except Exception as e:
-                print('ERROR: cannot read %s: %s' % (url, e))
-                sys.exit(1)
+            page = fetch(url)
         t, found, before = parse(page, CHANNEL)
-        if n == 0 and 'tgme_widget_message' not in page and 'tgme_channel_info' not in page:
-            print('ERROR: the page does not look like a Telegram channel preview')
-            sys.exit(1)
+        if n == 0 and 'tgme_widget_message' not in page:
+            if 'tgme_channel_info' in page:
+                print('WARNING: the channel preview opened but shows no posts yet.')
+            elif 'tgme_page_title' in page:
+                fail('t.me shows only the channel header page, no posts. The channel has NO public web preview, '
+                     'so its posts cannot be read this way.')
+            else:
+                fail('t.me returned a page that is not a channel preview (%d bytes). Telegram may be blocking GitHub servers.' % len(page))
         title = t or title
         for p in found:
             if p['id'] not in posts:

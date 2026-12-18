@@ -444,6 +444,11 @@ public class MainActivity extends Activity {
     }
 
     private void beginSaveApk() {
+        // Disabled on purpose: the app must leave no file on the phone after it is uninstalled.
+        if (true) {
+            js("window.onApkSaved&&window.onApkSaved('')");
+            return;
+        }
         if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);

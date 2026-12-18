@@ -641,9 +641,8 @@ window.onApkSaved=function(path){
   $('mx').onclick=closeModal;
 };
 $('bShare').onclick=function(){
-  modal('<h3>ارسال برنامه به دیگران</h3><p class="mu">برنامه را مستقیم از همین گوشی بفرست، بدون اینترنت.</p><button class="pri" id="s1" style="width:100%">ارسال با شیریت، بلوتوث یا Quick Share</button><button class="pri" id="s2" style="width:100%">ارسال با وای‌فای (بدون اینترنت)</button><button class="pri" id="s3" style="width:100%">ذخیره فایل برنامه در پوشه‌ی Download</button><button class="sec" id="mx" style="width:100%">بستن</button>');
+  modal('<h3>ارسال برنامه به دیگران</h3><p class="mu">برنامه را مستقیم از همین گوشی بفرست، بدون اینترنت.</p><button class="pri" id="s1" style="width:100%">ارسال با شیریت، بلوتوث یا Quick Share</button><button class="pri" id="s2" style="width:100%">ارسال با وای‌فای (بدون اینترنت)</button><button class="sec" id="mx" style="width:100%">بستن</button>');
   $('mx').onclick=closeModal;
-  $('s3').onclick=function(){if(window.Native){Native.saveApk();toast('در حال ذخیره...')}else toast('فقط داخل اپ کار می‌کند')};
   $('s1').onclick=function(){if(window.Native){Native.shareApp();closeModal()}else toast('فقط داخل اپ کار می‌کند')};
   $('s2').onclick=startWifi;
 };

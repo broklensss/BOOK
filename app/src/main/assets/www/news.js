@@ -51,7 +51,7 @@ function nrm(s) {
     .replace(/[_\-#]+/g, ' ')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
-var TITLES = { 'الشیخ': 1, 'شیخ': 1, 'الدکتور': 1, 'دکتور': 1, 'استاد': 1, 'الاستاذ': 1, 'فضیله': 1, 'العلامه': 1, 'علامه': 1 };
+var TITLES = { 'الشيخ': 1, 'شيخ': 1, 'الدكتور': 1, 'دكتور': 1, 'استاذ': 1, 'الأستاذ': 1, 'فضيلة': 1, 'العلامة': 1, 'علامة': 1, 'الشیخ': 1, 'شیخ': 1, 'الدکتور': 1, 'دکتور': 1, 'استاد': 1, 'الاستاذ': 1, 'فضيلة': 1, 'العلامه': 1, 'علامه': 1 };
 function shKeywords(sh) {
   var ks = [], seen = {};
   function add(k) { k = nrm(k); if (k.length >= 3 && !seen[k]) { seen[k] = 1; ks.push(k); } }
@@ -93,12 +93,12 @@ function updDots() {
 /* ---------- post card ---------- */
 function openExt(url) {
   if (window.Native && typeof Native.openUrl === 'function') Native.openUrl(url);
-  else toast('فقط داخل اپ کار می‌کند');
+  else toast('يعمل داخل التطبيق فقط');
 }
 function fmtDate(iso) {
   try {
     var d = new Date(iso); if (isNaN(d.getTime())) return '';
-    return d.toLocaleString('fa-IR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   } catch (e) { return String(iso || '').slice(0, 10); }
 }
 function summarize(t, n) {
@@ -107,12 +107,12 @@ function summarize(t, n) {
   var cut = t.slice(0, n), sp = Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('\n'));
   return (sp > n * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s،,.:؛]+$/, '') + '…';
 }
-var MEDIA_LABEL = { photo: '\uD83D\uDDBC تصویر', video: '\uD83C\uDFAC ویدیو', audio: '\uD83C\uDFA7 پیام صوتی', file: '\uD83D\uDCCE فایل', poll: '\uD83D\uDCCA نظرسنجی' };
+var MEDIA_LABEL = { photo: '\uD83D\uDDBC صورة', video: '\uD83C\uDFAC فيديو', audio: '\uD83C\uDFA7 رسالة صوتية', file: '\uD83D\uDCCE ملف', poll: '\uD83D\uDCCA استطلاع' };
 function postCard(p, isNew) {
   var c = document.createElement('div'); c.className = 'npost' + (isNew ? ' nw' : '');
   var hd = document.createElement('div'); hd.className = 'nh';
   var dt = document.createElement('span'); dt.textContent = fmtDate(p.d); hd.appendChild(dt);
-  if (isNew) { var nb = document.createElement('b'); nb.className = 'nbadge'; nb.textContent = 'جدید'; hd.appendChild(nb); }
+  if (isNew) { var nb = document.createElement('b'); nb.className = 'nbadge'; nb.textContent = 'جديد'; hd.appendChild(nb); }
   c.appendChild(hd);
   if (p.i) {
     var im = document.createElement('img'); im.className = 'nimg'; im.alt = ''; im.loading = 'lazy'; im.src = p.i;
@@ -121,7 +121,7 @@ function postCard(p, isNew) {
   }
   var full = String(p.x || ''), short = summarize(full, 220);
   var tx = document.createElement('div'); tx.className = 'nt'; tx.setAttribute('dir', 'auto');
-  tx.textContent = short || ((p.m || []).map(function (m) { return MEDIA_LABEL[m] || ''; }).join('  ') || 'پست جدید');
+  tx.textContent = short || ((p.m || []).map(function (m) { return MEDIA_LABEL[m] || ''; }).join('  ') || 'منشور جديد');
   c.appendChild(tx);
   var more = null;
   if (full.length > short.length && short !== full) {
@@ -132,10 +132,10 @@ function postCard(p, isNew) {
   }
   var meta = document.createElement('div'); meta.className = 'nm';
   var tags = (p.m || []).map(function (m) { return MEDIA_LABEL[m] || ''; }).filter(function (x) { return x; });
-  if (p.fw) tags.push('\u21AA ' + 'بازنشر');
+  if (p.fw) tags.push('\u21AA ' + 'إعادة نشر');
   if (full && tags.length) meta.textContent = tags.join('   ');
   if (meta.textContent) c.appendChild(meta);
-  var go = document.createElement('button'); go.className = 'sec ngo'; go.textContent = 'باز کردن در تلگرام';
+  var go = document.createElement('button'); go.className = 'sec ngo'; go.textContent = 'فتح في تيليغرام';
   go.onclick = function () { openExt(p.l); };
   c.appendChild(go);
   return c;
@@ -144,7 +144,7 @@ window.newsBlock = function (sh) {
   var list = newsFor(sh).slice(0, 3); if (!list.length) return null;
   var s = shSeen(sh);
   var w = document.createElement('div'); w.className = 'nblock';
-  var h = document.createElement('h3'); h.textContent = '\uD83D\uDCE3 آخرین پست‌های کانال درباره‌ی این شیخ'; w.appendChild(h);
+  var h = document.createElement('h3'); h.textContent = '\uD83D\uDCE3 آخر منشورات القناة عن هذا الشيخ'; w.appendChild(h);
   list.forEach(function (p) { w.appendChild(postCard(p, nId(p) > s)); });
   return w;
 };
@@ -155,20 +155,20 @@ function renderNews() {
   var head = document.createElement('div'); head.className = 'nhead';
   var ti = document.createElement('div'); ti.className = 'nti'; ti.textContent = NEWS.title || 'أخبار القناة'; head.appendChild(ti);
   if (NEWS.link) {
-    var lb = document.createElement('button'); lb.className = 'sec'; lb.textContent = 'باز کردن کانال';
+    var lb = document.createElement('button'); lb.className = 'sec'; lb.textContent = 'فتح القناة';
     lb.onclick = function () { openExt(NEWS.link); }; head.appendChild(lb);
   }
   el.appendChild(head);
   if (!NEWS.posts.length) {
     var m = document.createElement('div'); m.id = 'amsg';
     m.textContent = admin
-      ? 'هنوز پستی نیست. در گیتهاب: Actions ← Fetch channel news ← Run workflow را بزن. اگر باز هم خالی ماند، یعنی کانال پیش‌نمایش عمومی ندارد.'
-      : 'هنوز خبری نیست.';
+      ? 'لا توجد منشورات بعد. في GitHub: افتح Actions ← Fetch channel news ← Run workflow. وإن بقيت فارغة فالقناة بلا معاينة عامة.'
+      : 'لا توجد أخبار بعد.';
     el.appendChild(m); return;
   }
   NEWS.posts.forEach(function (p) { el.appendChild(postCard(p, nId(p) > newsViewSeen)); });
   var src = document.createElement('div'); src.className = 'mu nsrc';
-  src.textContent = 'منبع: کانال تلگرام «' + (NEWS.title || NEWS.ch || '') + '»' + (NEWS.updated ? ' — به‌روزرسانی: ' + fmtDate(NEWS.updated) : '');
+  src.textContent = 'المصدر: قناة تيليغرام «' + (NEWS.title || NEWS.ch || '') + '»' + (NEWS.updated ? ' — آخر تحديث: ' + fmtDate(NEWS.updated) : '');
   el.appendChild(src);
 }
 window.newsOpened = function () {

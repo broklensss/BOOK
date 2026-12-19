@@ -31,11 +31,11 @@ function setupHome() {
   var cont = document.createElement('div'); cont.id = 'cont'; cont.hidden = true; q.parentNode.insertBefore(cont, q);
   var row = document.createElement('div'); row.id = 'srow'; row.className = 'srow';
   function mk(t, fn) { var b = document.createElement('button'); b.className = 'sec'; b.textContent = t; b.onclick = fn; row.appendChild(b); return b; }
-  mk('\uD83D\uDD0E جست‌وجو در متن', openGS);
-  mk('\uD83D\uDD16 نشانه‌ها', openAllBm);
-  var vb = mk(ls('view') === 'list' ? '\u25A6 کارتی' : '\u2630 فهرست', function () {
+  mk('\uD83D\uDD0E بحث في النص', openGS);
+  mk('\uD83D\uDD16 العلامات', openAllBm);
+  var vb = mk(ls('view') === 'list' ? '\u25A6 بطاقات' : '\u2630 قائمة', function () {
     var on = !document.body.classList.contains('lv'); document.body.classList.toggle('lv', on); ls('view', on ? 'list' : 'grid');
-    vb.textContent = on ? '\u25A6 کارتی' : '\u2630 فهرست';
+    vb.textContent = on ? '\u25A6 بطاقات' : '\u2630 قائمة';
   });
   q.parentNode.insertBefore(row, q);
   document.body.classList.toggle('lv', ls('view') === 'list');
@@ -46,9 +46,9 @@ window.afterRender = function () {
   if (!c) return;
   if (!b || p < 0.01 || $('q').value.trim()) { c.hidden = true; return; }
   c.hidden = false; c.innerHTML = '';
-  var t = document.createElement('b'); t.textContent = '\u25B6 ادامه‌ی مطالعه: ' + b.title;
-  var sm = document.createElement('small'); sm.textContent = Math.round(p * 100) + '٪ خوانده شده'; t.appendChild(sm);
-  var go = document.createElement('button'); go.className = 'pri'; go.textContent = 'ادامه'; go.onclick = function () { openBook(b); };
+  var t = document.createElement('b'); t.textContent = '\u25B6 متابعة القراءة: ' + b.title;
+  var sm = document.createElement('small'); sm.textContent = Math.round(p * 100) + '٪ مقروء'; t.appendChild(sm);
+  var go = document.createElement('button'); go.className = 'pri'; go.textContent = 'متابعة'; go.onclick = function () { openBook(b); };
   c.appendChild(t); c.appendChild(go);
 };
 
@@ -60,27 +60,27 @@ function openBm() {
   if (!cur) return; var b = cur, p = pageNow();
   var hasToc = !!b.toc;
   modal('<h3>' + esc(b.title) + '</h3>' +
-    '<div class="mu">نشانه‌ی صفحه‌ی ' + p + '</div><input id="bn" maxlength="200" placeholder="یادداشت (اختیاری)">' +
-    '<button class="pri" id="bad">\uD83D\uDD16 افزودن نشانه</button> ' + (hasToc ? '<button class="sec" id="btc">\uD83D\uDCD1 فهرست کتاب</button> ' : '') + '<button class="sec" id="mx">بستن</button>' +
+    '<div class="mu">علامة الصفحة ' + p + '</div><input id="bn" maxlength="200" placeholder="ملاحظة (اختياري)">' +
+    '<button class="pri" id="bad">\uD83D\uDD16 إضافة علامة</button> ' + (hasToc ? '<button class="sec" id="btc">\uD83D\uDCD1 فهرس الكتاب</button> ' : '') + '<button class="sec" id="mx">إغلاق</button>' +
     '<div id="bl"></div><div id="tc"></div>');
   $('mx').onclick = closeModal;
   function list() {
     var a = bmGet(b).sort(function (x, y) { return x.p - y.p; }), el = $('bl'); el.innerHTML = '';
-    if (!a.length) { el.innerHTML = '<p class="mu">هنوز نشانه‌ای نگذاشته‌ای.</p>'; return; }
+    if (!a.length) { el.innerHTML = '<p class="mu">لم تضع أي علامة بعد.</p>'; return; }
     a.forEach(function (m) {
       var d = document.createElement('div'); d.className = 'bmi';
-      var s = document.createElement('span'); s.textContent = 'صفحه ' + m.p + (m.n ? ' — ' + m.n : ''); d.appendChild(s);
-      var g = document.createElement('button'); g.className = 'pri'; g.textContent = 'برو'; g.onclick = function () { goPage(m.p); }; d.appendChild(g);
+      var s = document.createElement('span'); s.textContent = 'صفحة ' + m.p + (m.n ? ' — ' + m.n : ''); d.appendChild(s);
+      var g = document.createElement('button'); g.className = 'pri'; g.textContent = 'اذهب'; g.onclick = function () { goPage(m.p); }; d.appendChild(g);
       var x = document.createElement('button'); x.className = 'dng'; x.textContent = '\uD83D\uDDD1'; x.onclick = function () { bmSet(b, bmGet(b).filter(function (k) { return !(k.p === m.p && k.t === m.t); })); list(); }; d.appendChild(x);
       el.appendChild(d);
     });
   }
   list();
   $('bad').onclick = function () {
-    var a = bmGet(b); a.push({ p: p, n: $('bn').value.trim(), t: Date.now() }); bmSet(b, a); $('bn').value = ''; list(); toast('نشانه گذاشته شد');
+    var a = bmGet(b); a.push({ p: p, n: $('bn').value.trim(), t: Date.now() }); bmSet(b, a); $('bn').value = ''; list(); toast('تمت إضافة العلامة');
   };
   if (hasToc) $('btc').onclick = function () {
-    var el = $('tc'); el.innerHTML = '<p class="mu">در حال بارگذاری...</p>';
+    var el = $('tc'); el.innerHTML = '<p class="mu">جارٍ التحميل...</p>';
     fetch(bookBase(b) + 'toc.dat').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (t) {
       el.innerHTML = '';
       t.forEach(function (e) {
@@ -88,8 +88,8 @@ function openBm() {
         var a = document.createElement('a'); a.href = '#'; a.textContent = e[1] + '  \u00b7  ' + e[2]; a.onclick = function (ev) { ev.preventDefault(); goPage(e[2]); };
         d.appendChild(a); el.appendChild(d);
       });
-      if (!t.length) el.innerHTML = '<p class="mu">فهرستی ثبت نشده.</p>';
-    }).catch(function () { el.innerHTML = '<p class="er">فهرست بارگذاری نشد (اینترنت/فیلترشکن).</p>'; });
+      if (!t.length) el.innerHTML = '<p class="mu">لا يوجد فهرس.</p>';
+    }).catch(function () { el.innerHTML = '<p class="er">تعذّر تحميل الفهرس (الإنترنت/VPN).</p>'; });
   };
 }
 document.getElementById('bBm').onclick = openBm;
@@ -98,14 +98,14 @@ function openAllBm() {
   var items = [];
   books.forEach(function (b) { bmGet(b).forEach(function (m) { items.push({ b: b, m: m }); }); });
   items.sort(function (x, y) { return y.m.t - x.m.t; });
-  modal('<h3>نشانه‌های من</h3><div id="bl"></div><button class="sec" id="mx">بستن</button>');
+  modal('<h3>علاماتي</h3><div id="bl"></div><button class="sec" id="mx">إغلاق</button>');
   $('mx').onclick = closeModal;
   var el = $('bl');
-  if (!items.length) { el.innerHTML = '<p class="mu">هنوز نشانه‌ای نداری. داخل کتاب، منو را باز کن و دکمه‌ی \uD83D\uDD16 را بزن.</p>'; return; }
+  if (!items.length) { el.innerHTML = '<p class="mu">لا توجد علامات بعد. افتح القائمة داخل الكتاب واضغط زر \uD83D\uDD16.</p>'; return; }
   items.forEach(function (it) {
     var d = document.createElement('div'); d.className = 'bmi';
-    var s = document.createElement('span'); s.textContent = it.b.title + ' — صفحه ' + it.m.p + (it.m.n ? ' — ' + it.m.n : ''); d.appendChild(s);
-    var g = document.createElement('button'); g.className = 'pri'; g.textContent = 'برو'; g.onclick = function () { closeModal(); openBookAt(it.b, it.m.p); }; d.appendChild(g);
+    var s = document.createElement('span'); s.textContent = it.b.title + ' — صفحة ' + it.m.p + (it.m.n ? ' — ' + it.m.n : ''); d.appendChild(s);
+    var g = document.createElement('button'); g.className = 'pri'; g.textContent = 'اذهب'; g.onclick = function () { closeModal(); openBookAt(it.b, it.m.p); }; d.appendChild(g);
     el.appendChild(d);
   });
 }
@@ -114,9 +114,9 @@ function openAllBm() {
 var GS = 0;
 function openGS() {
   var tb = books.filter(function (b) { return b.tx; });
-  modal('<h3>جست‌وجو در متن کتاب‌ها</h3><input id="gq" placeholder="کلمه یا عبارت... (برای عبارت دقیق، داخل \" \" بنویس)">' +
-    '<button class="pri" id="gg">جست‌وجو</button> <button class="sec" id="mx">بستن</button>' +
-    '<div class="mu" id="gst">' + (tb.length ? 'جست‌وجو در متن ' + tb.length + ' کتاب (از ' + books.length + ' کتاب)' : 'هنوز هیچ کتابی متن جست‌وجوپذیر ندارد. با ابزار واردکردن (tools/import_books.py) کتاب‌ها را همراه متن آماده کن. فعلاً فقط نام کتاب و مؤلف جست‌وجو می‌شود.') + '</div><div id="gr"></div>');
+  modal('<h3>البحث في نصوص الكتب</h3><input id="gq" placeholder="كلمة أو عبارة... (للعبارة الدقيقة ضعها بين علامتي تنصيص)">' +
+    '<button class="pri" id="gg">بحث</button> <button class="sec" id="mx">إغلاق</button>' +
+    '<div class="mu" id="gst">' + (tb.length ? 'بحث في النص ' + tb.length + ' كتاب (من ' + books.length + ' كتاب)' : 'لا يوجد كتاب قابل للبحث في نصه بعد. استخدم أداة الاستيراد (tools/import_books.py) لتجهيز الكتب مع نصوصها. حالياً يُبحث في اسم الكتاب والمؤلف فقط.') + '</div><div id="gr"></div>');
   $('mx').onclick = function () { GS++; closeModal(); };
   var inp = $('gq'); inp.focus();
   inp.onkeydown = function (e) { if (e.key === 'Enter') $('gg').click(); };
@@ -131,7 +131,7 @@ function runGS(raw) {
   // titles/authors first
   var meta = books.filter(function (b) { return nz(b.title + ' ' + (b.au || '')).indexOf(nq) >= 0; });
   if (meta.length) {
-    var h = document.createElement('div'); h.className = 'gres'; h.innerHTML = '<h4>در نام کتاب‌ها / مؤلف</h4>';
+    var h = document.createElement('div'); h.className = 'gres'; h.innerHTML = '<h4>في أسماء الكتب / المؤلف</h4>';
     meta.slice(0, 20).forEach(function (b) {
       var a = document.createElement('div'); a.className = 'gsn'; var l = document.createElement('a'); l.href = '#'; l.textContent = b.title + (b.au ? ' — ' + b.au : '');
       l.onclick = function (e) { e.preventDefault(); closeModal(); openBook(b); }; a.appendChild(l); h.appendChild(a);
@@ -141,8 +141,8 @@ function runGS(raw) {
   function done(msg) { if (id === GS && st) st.textContent = msg; }
   function next() {
     if (id !== GS || !$('gr')) return;
-    if (i >= tb.length || total >= MAXR) { done(total ? (total + (total >= MAXR ? '+' : '') + ' نتیجه در ' + tb.length + ' کتاب') : (tb.length ? 'در متن کتاب‌ها چیزی پیدا نشد.' : 'متنی برای جست‌وجو نیست.')); return; }
-    var b = tb[i++]; st.textContent = 'در حال جست‌وجو: ' + i + ' از ' + tb.length + ' کتاب — ' + total + ' نتیجه';
+    if (i >= tb.length || total >= MAXR) { done(total ? (total + (total >= MAXR ? '+' : '') + ' نتيجة في ' + tb.length + ' كتاب') : (tb.length ? 'لم يُعثر على شيء في نصوص الكتب.' : 'لا توجد نصوص للبحث.')); return; }
+    var b = tb[i++]; st.textContent = 'جارٍ البحث: ' + i + ' من ' + tb.length + ' كتاب — ' + total + ' نتيجة';
     fetch(bookBase(b) + 'text.dat').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
       if (id !== GS) return;
       var pages = j.pages || [], hits = [];
@@ -165,7 +165,7 @@ function runGS(raw) {
           var m = document.createElement('mark'); m.textContent = mid; d.appendChild(m);
           d.appendChild(document.createTextNode(post + '\u2026')); box.appendChild(d);
         });
-        if (hits.length > 5) { var mo = document.createElement('div'); mo.className = 'mu'; mo.textContent = '+ ' + (hits.length - 5) + ' صفحه‌ی دیگر در همین کتاب'; box.appendChild(mo); }
+        if (hits.length > 5) { var mo = document.createElement('div'); mo.className = 'mu'; mo.textContent = '+ ' + (hits.length - 5) + ' صفحة أخرى في هذا الكتاب'; box.appendChild(mo); }
         res.appendChild(box);
       }
     }).catch(function () { }).then(function () { setTimeout(next, 0); });

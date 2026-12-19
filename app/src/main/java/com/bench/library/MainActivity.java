@@ -258,7 +258,7 @@ public class MainActivity extends Activity {
             if (code != 200) { audioReport(url, "err:HTTP " + code, 0); return; }
             long total = c.getContentLength();
             if (total > 0 && getFilesDir().getUsableSpace() < total + 50L * 1024 * 1024) {
-                audioReport(url, "err:فضای گوشی کافی نیست", 0);
+                audioReport(url, "err:مساحة الهاتف غير كافية", 0);
                 return;
             }
             InputStream in = c.getInputStream();
@@ -358,6 +358,7 @@ public class MainActivity extends Activity {
         if (l.endsWith(".txt")) return "text/plain";
         if (l.endsWith(".jpg") || l.endsWith(".jpeg")) return "image/jpeg";
         if (l.endsWith(".png")) return "image/png";
+        if (l.endsWith(".woff2")) return "font/woff2";
         return "application/octet-stream";
     }
 
@@ -825,7 +826,7 @@ public class MainActivity extends Activity {
                         Intent i = new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA);
                         startActivity(i);
                     } catch (Exception e) {
-                        js("window.toast&&window.toast('تنظیمات صدا را باز کن و صدای عربی را نصب کن')");
+                        js("window.toast&&window.toast('افتح إعدادات الصوت وثبّت الصوت العربي')");
                     }
                 }
             });
@@ -861,7 +862,7 @@ public class MainActivity extends Activity {
                             }
                         });
                     } catch (Throwable e) {
-                        js("window.toast&&window.toast('ارسال ممکن نشد')");
+                        js("window.toast&&window.toast('تعذّر الإرسال')");
                     }
                 }
             }).start();

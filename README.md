@@ -35,3 +35,7 @@ Everything lives in the app's private storage and is removed with the app.
 * Settings (Aa): theme auto/light/dark, text size. Favorites (☆) + sorting. Cached library shows instantly, then refreshes.
 * Network calls to the GitHub API time out after 9 s and fall back to the raw CDN; a clear retry screen is shown when offline/filtered.
 * CI now runs a JavaScript syntax check before building the APK.
+
+### Arabic UI + polish (v29)
+* Whole interface translated to Arabic (RTL), Vazirmatn font bundled in assets/www/fonts, SVG icons instead of emoji in the header and tabs, larger touch targets.
+* Date format in news uses ar-EG.

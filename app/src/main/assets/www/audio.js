@@ -77,7 +77,7 @@ function renderAudio() {
   var el = $('alist'); el.innerHTML = '';
   if (!AUD.sheikhs.length) {
     var m = document.createElement('div'); m.id = 'amsg';
-    m.textContent = admin ? 'هنوز شیخی اضافه نشده. با دکمه‌ی + پایین صفحه یک شیخ بساز.' : 'هنوز صوتی‌ای اضافه نشده.';
+    m.textContent = admin ? 'لم يُضَف أي شيخ بعد. أضف شيخاً بزر + أسفل الصفحة.' : 'لم تُضَف صوتيات بعد.';
     el.appendChild(m); return;
   }
   AUD.sheikhs.forEach(function (sh) {
@@ -88,9 +88,9 @@ function renderAudio() {
     var bd = document.createElement('div'); bd.className = 'shb';
     var n = document.createElement('div'); n.className = 'shn'; n.textContent = sh.name;
     var s = document.createElement('div'); s.className = 'shs';
-    s.textContent = tr.length + ' صوتية' + (done ? '  ·  ' + done + ' شنیده شد' : '');
+    s.textContent = tr.length + ' صوتية' + (done ? '  ·  ' + done + ' تم الاستماع' : '');
     var nn = window.newsBadge ? newsBadge(sh) : 0;
-    if (nn) { var nb = document.createElement('span'); nb.className = 'shnew'; nb.textContent = 'خبر جدید'; n.appendChild(nb); }
+    if (nn) { var nb = document.createElement('span'); nb.className = 'shnew'; nb.textContent = 'خبر جديد'; n.appendChild(nb); }
     bd.appendChild(n); bd.appendChild(s); c.appendChild(ic); c.appendChild(bd);
     c.onclick = function () { openSheikh(sh.id); };
     el.appendChild(c);
@@ -108,7 +108,7 @@ function openSheikh(id) {
 }
 function closeAud() {
   inAud = false; curSh = null; $('aview').hidden = true;
-  $('title').textContent = 'کتابخانه'; syncUI(); renderAudio();
+  $('title').textContent = 'المكتبة'; syncUI(); renderAudio();
 }
 function mkBtn(label, cls, fn) {
   var b = document.createElement('button'); b.className = cls || 'sec'; b.textContent = label; b.onclick = fn; return b;
@@ -133,22 +133,22 @@ function renderSheikh() {
 
   if (admin) {
     var ad = document.createElement('div'); ad.className = 'arow adm';
-    ad.appendChild(mkBtn('+ از گوشی', 'sec', function () { addFromPhone(sh); }));
-    ad.appendChild(mkBtn('+ لینک', 'sec', function () { askLink(sh); }));
-    ad.appendChild(mkBtn('همگام‌سازی پوشه', 'sec', function () { syncFolder(sh); }));
-    ad.appendChild(mkBtn('مرتب‌سازی با نام', 'sec', function () { sortTracks(sh); }));
-    ad.appendChild(mkBtn('\u270E نام شیخ', 'sec', function () { askSheikh(sh); }));
-    ad.appendChild(mkBtn('\uD83D\uDDD1 حذف شیخ', 'dng', function () { askDelSheikh(sh); }));
+    ad.appendChild(mkBtn('+ من الهاتف', 'sec', function () { addFromPhone(sh); }));
+    ad.appendChild(mkBtn('+ رابط', 'sec', function () { askLink(sh); }));
+    ad.appendChild(mkBtn('مزامنة المجلد', 'sec', function () { syncFolder(sh); }));
+    ad.appendChild(mkBtn('ترتيب حسب الاسم', 'sec', function () { sortTracks(sh); }));
+    ad.appendChild(mkBtn('\u270E اسم الشيخ', 'sec', function () { askSheikh(sh); }));
+    ad.appendChild(mkBtn('\uD83D\uDDD1 حذف الشيخ', 'dng', function () { askDelSheikh(sh); }));
     box.appendChild(ad);
     var hint = document.createElement('div'); hint.className = 'mu hint';
-    hint.textContent = 'پوشه‌ی گیتهاب این شیخ: library/audio/' + sh.id + '  (فایل‌ها را آنجا بریز و «همگام‌سازی پوشه» را بزن)';
+    hint.textContent = 'مجلد GitHub لهذا الشيخ: library/audio/' + sh.id + '  (ضع الملفات هناك ثم اضغط «مزامنة المجلد»)';
     box.appendChild(hint);
   }
 
   if (window.newsBlock) { var nbk = newsBlock(sh); if (nbk) box.appendChild(nbk); }
 
   if (!tr.length) {
-    var e = document.createElement('div'); e.id = 'amsg'; e.textContent = 'هنوز صوتی‌ای برای این شیخ نیست.'; box.appendChild(e); return;
+    var e = document.createElement('div'); e.id = 'amsg'; e.textContent = 'لا توجد صوتيات لهذا الشيخ بعد.'; box.appendChild(e); return;
   }
   var list = document.createElement('div'); list.className = 'tlist';
   tr.forEach(function (t, idx) {
@@ -161,7 +161,7 @@ function renderSheikh() {
     var tt2 = document.createElement('div'); tt2.className = 'tt'; tt2.textContent = t.t;
     var st = document.createElement('div'); st.className = 'ts';
     var p = posOf(t);
-    st.textContent = isDone(t) ? '\u2713 شنیده شد' : (p > 3 ? 'ادامه از ' + fmtT(p) : fmtSize(t.s));
+    st.textContent = isDone(t) ? '\u2713 تم الاستماع' : (p > 3 ? 'متابعة من ' + fmtT(p) : fmtSize(t.s));
     bd.appendChild(tt2); if (st.textContent) bd.appendChild(st);
     r.appendChild(num); r.appendChild(bd);
     r.onclick = function () { playIdx(sh, idx); };
@@ -189,7 +189,7 @@ function playIdx(sh, i, pos) {
   ap.wantPos = pos != null ? pos : posOf(t);
   ls('aud:last', JSON.stringify({ s: sh.id, t: t.id }));
   updMP(); setMedia(sh, t);
-  var pr = AP.play(); if (pr && pr.catch) pr.catch(function (e) { toast('پخش نشد: ' + String((e && e.message) || e)); updMP(); });
+  var pr = AP.play(); if (pr && pr.catch) pr.catch(function (e) { toast('تعذّر التشغيل: ' + String((e && e.message) || e)); updMP(); });
   if (curSh) renderSheikh();
 }
 function curTrack() {
@@ -201,7 +201,7 @@ function saveAt() { if (ap.tid && AP.currentTime > 0) ls('aud:p:' + ap.tid, Stri
 function togglePlay() {
   var c = curTrack(); if (!c) return;
   if (!AP.src) { playIdx(c.sh, c.i); return; }
-  if (AP.paused) { var pr = AP.play(); if (pr && pr.catch) pr.catch(function (e) { toast('پخش نشد'); }); } else AP.pause();
+  if (AP.paused) { var pr = AP.play(); if (pr && pr.catch) pr.catch(function (e) { toast('تعذّر التشغيل'); }); } else AP.pause();
 }
 function stepTrack(d) {
   var c = curTrack(); if (!c) return;
@@ -266,7 +266,7 @@ AP.addEventListener('ended', function () {
 AP.addEventListener('error', function () {
   if (!AP.src) return;
   var code = AP.error ? AP.error.code : 0;
-  toast('تعذر تشغيل الصوت' + (code ? ' (' + code + ')' : '') + ' - اینترنت یا لینک را بررسی کن');
+  toast('تعذر تشغيل الصوت' + (code ? ' (' + code + ')' : '') + ' - تحقّق من الإنترنت أو الرابط');
   updMP();
 });
 $('mpPlay').onclick = togglePlay;
@@ -281,8 +281,8 @@ $('mpRate').onclick = function () {
 $('mpSleep').onclick = function () {
   var o = [0, 15, 30, 60], i = o.indexOf(ap.sleepMin); ap.sleepMin = o[(i + 1) % o.length];
   clearTimeout(ap.sleepT);
-  if (ap.sleepMin) ap.sleepT = setTimeout(function () { AP.pause(); ap.sleepMin = 0; updMP(); toast('تایمر خواب: صدا متوقف شد'); }, ap.sleepMin * 60000);
-  updMP(); toast(ap.sleepMin ? 'توقف بعد از ' + ap.sleepMin + ' دقیقه' : 'تایمر خواب خاموش شد');
+  if (ap.sleepMin) ap.sleepT = setTimeout(function () { AP.pause(); ap.sleepMin = 0; updMP(); toast('مؤقّت النوم: توقّف الصوت'); }, ap.sleepMin * 60000);
+  updMP(); toast(ap.sleepMin ? 'إيقاف بعد ' + ap.sleepMin + ' دقيقة' : 'أُلغي مؤقّت النوم');
 };
 $('mpSeek').addEventListener('input', function () { ap.drag = true; var d = AP.duration; if (isFinite(d) && d > 0) $('mpCur').textContent = fmtT(this.value / 1000 * d); });
 $('mpSeek').addEventListener('change', function () {
@@ -314,7 +314,7 @@ function saveAudio(fn, okMsg) {
     return true;
   }).catch(function (e) {
     busy = false; var er = $('er');
-    var msg = 'ذخیره نشد: ' + String((e && e.message) || e).replace(/</g, '');
+    var msg = 'تعذّر الحفظ: ' + String((e && e.message) || e).replace(/</g, '');
     if (er) { er.textContent = msg; var g = $('go'); if (g) g.disabled = false; } else toast(msg);
     return false;
   });
@@ -323,61 +323,61 @@ function newId(p) { return p + Date.now().toString(36) + Math.floor(Math.random(
 function shOf(o, id) { for (var i = 0; i < o.sheikhs.length; i++) if (o.sheikhs[i].id === id) return o.sheikhs[i]; return null; }
 
 function askSheikh(sh) {
-  modal('<h3>' + (sh ? 'ویرایش شیخ' : 'شیخ جدید') + '</h3><input id="sn" maxlength="120" placeholder="نام شیخ (هر اسمی که می‌خواهی)"><input id="sk" maxlength="200" placeholder="کلمات کلیدی برای پیدا کردن پست‌های کانال (اختیاری، با ویرگول)"><div class="er" id="er"></div><button class="pri" id="go">ذخیره</button> <button class="sec" id="mx">لغو</button>');
+  modal('<h3>' + (sh ? 'تعديل الشيخ' : 'شيخ جديد') + '</h3><input id="sn" maxlength="120" placeholder="اسم الشيخ (أي اسم تريده)"><input id="sk" maxlength="200" placeholder="كلمات مفتاحية للعثور على منشورات القناة (اختياري، مفصولة بفاصلة)"><div class="er" id="er"></div><button class="pri" id="go">حفظ</button> <button class="sec" id="mx">إلغاء</button>');
   $('sn').value = sh ? sh.name : ''; $('sk').value = sh && sh.kw ? sh.kw : ''; $('mx').onclick = closeModal;
   $('go').onclick = function () {
-    var n = $('sn').value.replace(/\s+/g, ' ').trim(); if (!n) { $('er').textContent = 'نام را بنویس'; return; }
-    $('go').disabled = true; $('er').textContent = 'در حال ذخیره...';
+    var n = $('sn').value.replace(/\s+/g, ' ').trim(); if (!n) { $('er').textContent = 'اكتب الاسم'; return; }
+    $('go').disabled = true; $('er').textContent = 'جارٍ الحفظ...';
     var kw = $('sk').value.replace(/\s+/g, ' ').trim();
-    if (sh) { var id = sh.id; saveAudio(function (o) { var s = shOf(o, id); if (s) { s.name = n; if (kw) s.kw = kw; else delete s.kw; } return o; }, 'ذخیره شد').then(function (ok) { if (ok && curSh) $('title').textContent = curSh.name; }); }
-    else { var nid = newId('s'); saveAudio(function (o) { var ns = { id: nid, name: n, tracks: [] }; if (kw) ns.kw = kw; o.sheikhs.push(ns); return o; }, 'شیخ اضافه شد').then(function (ok) { if (ok && findSh(nid)) openSheikh(nid); }); }
+    if (sh) { var id = sh.id; saveAudio(function (o) { var s = shOf(o, id); if (s) { s.name = n; if (kw) s.kw = kw; else delete s.kw; } return o; }, 'تم الحفظ').then(function (ok) { if (ok && curSh) $('title').textContent = curSh.name; }); }
+    else { var nid = newId('s'); saveAudio(function (o) { var ns = { id: nid, name: n, tracks: [] }; if (kw) ns.kw = kw; o.sheikhs.push(ns); return o; }, 'تمت إضافة الشيخ').then(function (ok) { if (ok && findSh(nid)) openSheikh(nid); }); }
   };
 }
 function askDelSheikh(sh) {
-  modal('<h3>حذف شیخ</h3><p class="mu" id="dm"></p><div class="er" id="er"></div><button class="dng" id="go">حذف</button> <button class="sec" id="mx">لغو</button>');
-  $('dm').textContent = '«' + sh.name + '» و فهرست ' + shTracks(sh).length + ' صوتیه‌اش از برنامه حذف شود؟ (خود فایل‌ها در گیتهاب می‌مانند)';
+  modal('<h3>حذف الشيخ</h3><p class="mu" id="dm"></p><div class="er" id="er"></div><button class="dng" id="go">حذف</button> <button class="sec" id="mx">إلغاء</button>');
+  $('dm').textContent = 'هل تريد حذف «' + sh.name + '» وقائمة صوتياته (' + shTracks(sh).length + ') من التطبيق؟ (تبقى الملفات نفسها في GitHub)';
   $('mx').onclick = closeModal;
   $('go').onclick = function () {
     $('go').disabled = true; var id = sh.id;
-    saveAudio(function (o) { o.sheikhs = o.sheikhs.filter(function (s) { return s.id !== id; }); return o; }, 'حذف شد').then(function (ok) { if (ok && inAud && !findSh(id)) closeAud(); });
+    saveAudio(function (o) { o.sheikhs = o.sheikhs.filter(function (s) { return s.id !== id; }); return o; }, 'تم الحذف').then(function (ok) { if (ok && inAud && !findSh(id)) closeAud(); });
   };
 }
 function askLink(sh) {
-  modal('<h3>افزودن با لینک</h3><p class="mu">لینک مستقیم فایل صوتی (mp3 و ...) را بنویس. اگر چند لینک داری، هر کدام را در یک خط بگذار؛ عنوان‌ها از نام فایل ساخته می‌شود.</p><input id="lt" maxlength="150" placeholder="عنوان (فقط برای یک لینک)"><textarea id="lu" rows="4" dir="ltr" placeholder="https://..."></textarea><div class="er" id="er"></div><button class="pri" id="go">افزودن</button> <button class="sec" id="mx">لغو</button>');
+  modal('<h3>الإضافة برابط</h3><p class="mu">اكتب الرابط المباشر للملف الصوتي (mp3 وغيره). وإن كان لديك عدة روابط فضع كل رابط في سطر؛ وتُستخرج العناوين من أسماء الملفات.</p><input id="lt" maxlength="150" placeholder="العنوان (لرابط واحد فقط)"><textarea id="lu" rows="4" dir="ltr" placeholder="https://..."></textarea><div class="er" id="er"></div><button class="pri" id="go">إضافة</button> <button class="sec" id="mx">إلغاء</button>');
   $('mx').onclick = closeModal;
   $('go').onclick = function () {
     var us = $('lu').value.split(/\s+/).filter(function (x) { return x; });
-    if (!us.length) { $('er').textContent = 'لینک را بنویس'; return; }
-    for (var i = 0; i < us.length; i++) if (!/^https:\/\/\S+$/i.test(us[i])) { $('er').textContent = 'لینک باید با https:// شروع شود'; return; }
+    if (!us.length) { $('er').textContent = 'اكتب الرابط'; return; }
+    for (var i = 0; i < us.length; i++) if (!/^https:\/\/\S+$/i.test(us[i])) { $('er').textContent = 'يجب أن يبدأ الرابط بـ https:// '; return; }
     var one = us.length === 1 && $('lt').value.trim();
-    $('go').disabled = true; $('er').textContent = 'در حال ذخیره...';
+    $('go').disabled = true; $('er').textContent = 'جارٍ الحفظ...';
     var id = sh.id, add = us.map(function (u, k) {
       var nm = decodeURIComponent((u.split('?')[0].split('/').pop() || 'audio')).replace(/\.[^.]+$/, '');
       return { id: newId('t') + k, t: one || titleFrom(nm), u: u };
     });
-    saveAudio(function (o) { var s = shOf(o, id); if (s) { shTracks(s); add.forEach(function (t) { s.tracks.push(t); }); } return o; }, 'اضافه شد');
+    saveAudio(function (o) { var s = shOf(o, id); if (s) { shTracks(s); add.forEach(function (t) { s.tracks.push(t); }); } return o; }, 'تمت الإضافة');
   };
 }
 function titleFrom(name) {
   return name.replace(AUDIO_EXT, '').replace(/[_]+/g, ' ').replace(/^\s*\d+\s*[-_.)\u2013]\s*/, '').trim() || name;
 }
 function askTrack(sh, t) {
-  modal('<h3>ویرایش عنوان</h3><input id="tt" maxlength="150" placeholder="عنوان"><div class="er" id="er"></div><button class="pri" id="go">ذخیره</button> <button class="sec" id="mx">لغو</button>');
+  modal('<h3>تعديل العنوان</h3><input id="tt" maxlength="150" placeholder="العنوان"><div class="er" id="er"></div><button class="pri" id="go">حفظ</button> <button class="sec" id="mx">إلغاء</button>');
   $('tt').value = t.t; $('mx').onclick = closeModal;
   $('go').onclick = function () {
-    var v = $('tt').value.replace(/\s+/g, ' ').trim(); if (!v) { $('er').textContent = 'عنوان را بنویس'; return; }
+    var v = $('tt').value.replace(/\s+/g, ' ').trim(); if (!v) { $('er').textContent = 'اكتب العنوان'; return; }
     $('go').disabled = true; var sid = sh.id, tid = t.id;
-    saveAudio(function (o) { var s = shOf(o, sid); if (s) { var i = findTr(s, tid); if (i >= 0) s.tracks[i].t = v; } return o; }, 'ذخیره شد');
+    saveAudio(function (o) { var s = shOf(o, sid); if (s) { var i = findTr(s, tid); if (i >= 0) s.tracks[i].t = v; } return o; }, 'تم الحفظ');
   };
 }
 function askDelTrack(sh, t) {
-  modal('<h3>حذف صوتی</h3><p class="mu" id="dm"></p><div class="er" id="er"></div><button class="dng" id="go">حذف</button> <button class="sec" id="mx">لغو</button>');
-  $('dm').textContent = '«' + t.t + '» حذف شود؟';
+  modal('<h3>حذف المقطع</h3><p class="mu" id="dm"></p><div class="er" id="er"></div><button class="dng" id="go">حذف</button> <button class="sec" id="mx">إلغاء</button>');
+  $('dm').textContent = 'هل تريد حذف «' + t.t + '»؟';
   $('mx').onclick = closeModal;
   $('go').onclick = function () {
     $('go').disabled = true; var sid = sh.id, tid = t.id, u = t.u;
     if (ap.tid === tid) { AP.pause(); AP.removeAttribute('src'); AP.load(); ap.sh = null; ap.tid = null; }
-    saveAudio(function (o) { var s = shOf(o, sid); if (s) s.tracks = s.tracks.filter(function (x) { return x.id !== tid; }); return o; }, 'حذف شد').then(function (ok) {
+    saveAudio(function (o) { var s = shOf(o, sid); if (s) s.tracks = s.tracks.filter(function (x) { return x.id !== tid; }); return o; }, 'تم الحذف').then(function (ok) {
       if (!ok) return;
       updMP();
       if (!/^https?:/i.test(u)) {   // best effort: also remove the file from the repo
@@ -398,82 +398,82 @@ function moveTrack(sh, t, d) {
 function natCmp(a, b) { return String(a).localeCompare(String(b), 'ar', { numeric: true, sensitivity: 'base' }); }
 function sortTracks(sh) {
   var sid = sh.id;
-  saveAudio(function (o) { var s = shOf(o, sid); if (s) s.tracks.sort(function (a, b) { return natCmp(a.t, b.t); }); return o; }, 'بر اساس نام مرتب شد');
+  saveAudio(function (o) { var s = shOf(o, sid); if (s) s.tracks.sort(function (a, b) { return natCmp(a.t, b.t); }); return o; }, 'رُتّب حسب الاسم');
 }
 
 /* ---------- admin: sync repo folder ---------- */
 function syncFolder(sh) {
-  busy = true; toast('در حال بررسی پوشه...');
+  busy = true; toast('جارٍ فحص المجلد...');
   gh('GET', '/contents/library/audio/' + encodeURIComponent(sh.id) + '?ref=' + CFG.branch).then(function (list) {
     busy = false;
     var have = {}; shTracks(sh).forEach(function (t) { have[t.u] = 1; });
     var files = (Array.isArray(list) ? list : []).filter(function (f) { return f.type === 'file' && AUDIO_EXT.test(f.name) && !have[sh.id + '/' + f.name]; });
     files.sort(function (a, b) { return natCmp(a.name, b.name); });
-    if (!files.length) { toast('فایل جدیدی در پوشه نیست'); return; }
+    if (!files.length) { toast('لا توجد ملفات جديدة في المجلد'); return; }
     var sid = sh.id, add = files.map(function (f, k) { return { id: newId('t') + k, t: titleFrom(f.name), u: sid + '/' + f.name, s: f.size }; });
-    saveAudio(function (o) { var s = shOf(o, sid); if (s) { shTracks(s); add.forEach(function (t) { s.tracks.push(t); }); } return o; }, add.length + ' صوتی اضافه شد');
+    saveAudio(function (o) { var s = shOf(o, sid); if (s) { shTracks(s); add.forEach(function (t) { s.tracks.push(t); }); } return o; }, 'تمت إضافة ' + add.length + ' مقطع صوتي');
   }).catch(function (e) {
-    busy = false; toast(e.status === 404 ? 'پوشه‌ای برای این شیخ در گیتهاب نیست: library/audio/' + sh.id : 'خطا: ' + String(e.message || e));
+    busy = false; toast(e.status === 404 ? 'لا يوجد مجلد لهذا الشيخ في GitHub: library/audio/' + sh.id : 'خطأ: ' + String(e.message || e));
   });
 }
 
 /* ---------- admin: upload from the phone ---------- */
 var pendingSh = null;
 function addFromPhone(sh) {
-  if (!window.Native || typeof Native.pickAudio !== 'function') { toast('فقط داخل اپ کار می‌کند'); return; }
-  pendingSh = sh; toast('در حال خواندن فایل...'); Native.pickAudio();
+  if (!window.Native || typeof Native.pickAudio !== 'function') { toast('يعمل داخل التطبيق فقط'); return; }
+  pendingSh = sh; toast('جارٍ قراءة الملف...'); Native.pickAudio();
 }
 window.onAudioPicked = function (name, size) {
   var sh = pendingSh;
-  if (!name || !sh) { toast('فایلی انتخاب نشد'); return; }
+  if (!name || !sh) { toast('لم يُختر أي ملف'); return; }
   if (size > MAXA) {
-    modal('<h3>فایل بزرگ است</h3><p class="mu">حجم این فایل ' + fmtSize(size) + ' است. آپلود از داخل برنامه تا ' + fmtSize(MAXA) + ' ممکن است. برای فایل‌های بزرگ‌تر آن را در پوشه‌ی گیتهاب بگذار و «همگام‌سازی پوشه» را بزن، یا از «+ لینک» استفاده کن.</p><button class="sec" id="mx">باشه</button>');
+    modal('<h3>الملف كبير</h3><p class="mu">حجم هذا الملف ' + fmtSize(size) + '. الرفع من داخل التطبيق ممكن حتى ' + fmtSize(MAXA) + '. للملفات الأكبر ضعها في مجلد GitHub ثم اضغط «مزامنة المجلد»، أو استخدم «+ رابط».</p><button class="sec" id="mx">حسناً</button>');
     $('mx').onclick = closeModal; return;
   }
   var ext = (name.match(/\.([A-Za-z0-9]{1,5})$/) || [0, 'mp3'])[1].toLowerCase();
-  modal('<h3 id="mh"></h3><p class="mu" id="mi"></p><input id="at" maxlength="150" placeholder="عنوان"><div class="er" id="er"></div><button class="pri" id="go">آپلود</button> <button class="sec" id="mx">لغو</button>');
-  $('mh').textContent = 'افزودن به «' + sh.name + '»';
+  modal('<h3 id="mh"></h3><p class="mu" id="mi"></p><input id="at" maxlength="150" placeholder="العنوان"><div class="er" id="er"></div><button class="pri" id="go">رفع</button> <button class="sec" id="mx">إلغاء</button>');
+  $('mh').textContent = 'الإضافة إلى «' + sh.name + '»';
   $('mi').textContent = name + '  (' + fmtSize(size) + ')';
   $('at').value = titleFrom(name); $('mx').onclick = closeModal;
   $('go').onclick = function () {
-    var t = $('at').value.replace(/\s+/g, ' ').trim(); if (!t) { $('er').textContent = 'عنوان را بنویس'; return; }
+    var t = $('at').value.replace(/\s+/g, ' ').trim(); if (!t) { $('er').textContent = 'اكتب العنوان'; return; }
     uploadAudio(sh, t, ext, size);
   };
 };
 function uploadAudio(sh, title, ext, size) {
   var tid = newId('t'), sid = sh.id, path = 'library/audio/' + sid + '/' + tid + '.' + ext, CH = 3 * 1024 * 1024, off = 0, parts = [], cancel = false;
   busy = true; if (window.Native) Native.keepOn(true);
-  modal('<h3>در حال آپلود</h3><p class="mu">برنامه را نبند و از صفحه خارج نشو.</p><div class="pb"><i id="pf"></i></div><div class="mu" id="pt">خواندن فایل...</div><div class="er" id="er"></div><button class="sec" id="mx">لغو</button>');
+  modal('<h3>جارٍ الرفع</h3><p class="mu">لا تُغلق التطبيق ولا تغادر الصفحة.</p><div class="pb"><i id="pf"></i></div><div class="mu" id="pt">قراءة الملف...</div><div class="er" id="er"></div><button class="sec" id="mx">إلغاء</button>');
   $('mx').onclick = function () { cancel = true; };
   function end() { busy = false; if (window.Native) Native.keepOn(false); }
   function fail(e) {
     end(); parts = null;
-    modal('<h3>آپلود کامل نشد</h3><p class="er" id="em"></p><button class="sec" id="mx">بستن</button>');
-    $('em').textContent = cancel ? 'لغو شد' : String((e && e.message) || e);
+    modal('<h3>لم يكتمل الرفع</h3><p class="er" id="em"></p><button class="sec" id="mx">إغلاق</button>');
+    $('em').textContent = cancel ? 'أُلغي' : String((e && e.message) || e);
     $('mx').onclick = closeModal;
   }
   function step() {
-    if (cancel) return fail('لغو شد');
+    if (cancel) return fail('أُلغي');
     if (off >= size) return send();
     var r = Native.audioChunk(off, Math.min(CH, size - off));
-    if (!r) return fail('خواندن فایل ممکن نشد');
+    if (!r) return fail('تعذّرت قراءة الملف');
     parts.push(r); off += CH;
     $('pf').style.width = Math.min(50, Math.round(off / size * 50)) + '%';
     setTimeout(step, 0);
   }
   function send() {
-    $('pt').textContent = 'در حال ارسال به گیتهاب... (ممکن است چند دقیقه طول بکشد)'; $('pf').style.width = '60%';
+    $('pt').textContent = 'جارٍ الإرسال إلى GitHub... (قد يستغرق عدة دقائق)'; $('pf').style.width = '60%';
     var b64 = parts.join(''); parts = null; var fileSent = false;
     var iv = setInterval(function () { var w = parseFloat($('pf') ? $('pf').style.width : 100) || 100; if ($('pf') && w < 95) $('pf').style.width = (w + 1) + '%'; }, Math.max(1000, size / 1048576 * 400));
     putFile(path, b64, 'add audio', 0).then(function () {
-      fileSent = true; clearInterval(iv); $('pt').textContent = 'در حال ثبت در فهرست...'; $('pf').style.width = '98%';
+      fileSent = true; clearInterval(iv); $('pt').textContent = 'جارٍ التسجيل في القائمة...'; $('pf').style.width = '98%';
       var tr = { id: tid, t: title, u: sid + '/' + tid + '.' + ext, s: size };
       return updateAudio(function (o) { var s = shOf(o, sid); if (s) { shTracks(s); s.tracks.push(tr); } return o; });
     }).then(function (res) {
-      end(); AUD = res; ls('aud:idx', JSON.stringify(res)); closeModal(); afterAudioChange(); toast('صوتی اضافه شد');
+      end(); AUD = res; ls('aud:idx', JSON.stringify(res)); closeModal(); afterAudioChange(); toast('تمت إضافة المقطع');
     }).catch(function (e) {
       clearInterval(iv);
-      fail(fileSent ? new Error('فایل آپلود شد ولی در فهرست ثبت نشد (' + ((e && e.message) || e) + '). «همگام‌سازی پوشه» را بزن تا اضافه شود.') : e);
+      fail(fileSent ? new Error('رُفع الملف لكن لم يُسجَّل في القائمة (' + ((e && e.message) || e) + '). اضغط «مزامنة المجلد» ليُضاف.') : e);
     });
   }
   step();

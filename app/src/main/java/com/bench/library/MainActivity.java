@@ -52,6 +52,9 @@ import java.net.NetworkInterface;
 import java.util.Collections;
 import java.net.URL;
 import java.util.HashMap;
+import java.security.MessageDigest;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.Map;
 
 public class MainActivity extends Activity {
@@ -93,7 +96,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                return serve(r.getUrl());
+                return serve(r.getUrl(), r.getRequestHeaders());
             }
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -110,12 +113,174 @@ public class MainActivity extends Activity {
 
     // ---------- request routing ----------
 
-    private WebResourceResponse serve(Uri u) {
+    private WebResourceResponse serve(Uri u, Map<String, String> hdr) {
         String h = u.getHost();
         if (HOST.equals(h)) return asset(u);
         String p = u.getPath();
+        if (p != null && AUDIO_RE.matcher(p).find()) {
+            File af = audioFile(u.toString());
+            if (af.isFile()) return serveAudioFile(af, p, hdr);
+        }
         if (RAW.equals(h) && p != null && p.contains("/library/") && !p.contains("/library/audio/")) return proxy(u, p);
         return null;
+    }
+
+    // ---------- offline audio (private storage, removed with the app) ----------
+
+    private static final java.util.regex.Pattern AUDIO_RE = java.util.regex.Pattern.compile(
+            "\\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|wma|amr|mp4)$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private final ExecutorService dlPool = Executors.newSingleThreadExecutor();
+    private volatile int dlGen = 0;
+
+    private File audioDir() {
+        File d = new File(getFilesDir(), "audio");
+        d.mkdirs();
+        return d;
+    }
+
+    private File audioFile(String url) {
+        String k;
+        try {
+            byte[] b = MessageDigest.getInstance("SHA-1").digest(url.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < b.length; i++) sb.append(String.format("%02x", b[i] & 0xff));
+            k = sb.toString();
+        } catch (Exception e) {
+            k = String.valueOf(url.hashCode());
+        }
+        return new File(audioDir(), k + ".a");
+    }
+
+    private static long dirSize(File d, boolean skipText) {
+        long n = 0;
+        File[] fs = d.listFiles();
+        if (fs == null) return 0;
+        for (int i = 0; i < fs.length; i++) {
+            File f = fs[i];
+            if (f.isDirectory()) n += dirSize(f, skipText);
+            else if (!(skipText && (f.getName().endsWith(".json") || f.getName().endsWith(".txt")))) n += f.length();
+        }
+        return n;
+    }
+
+    private static class LimIn extends InputStream {
+        private final InputStream in;
+        private long left;
+        LimIn(InputStream in, long left) { this.in = in; this.left = left; }
+        @Override public int read() throws IOException {
+            if (left <= 0) return -1;
+            int c = in.read();
+            if (c >= 0) left--;
+            return c;
+        }
+        @Override public int read(byte[] b, int o, int l) throws IOException {
+            if (left <= 0) return -1;
+            int n = in.read(b, o, (int) Math.min(l, left));
+            if (n > 0) left -= n;
+            return n;
+        }
+        @Override public void close() throws IOException { in.close(); }
+    }
+
+    private WebResourceResponse serveAudioFile(File f, String path, Map<String, String> hdr) {
+        try {
+            long len = f.length(), a = 0, z = len - 1;
+            String rg = null;
+            if (hdr != null) {
+                for (Map.Entry<String, String> e : hdr.entrySet()) {
+                    if ("range".equalsIgnoreCase(e.getKey())) rg = e.getValue();
+                }
+            }
+            boolean part = false;
+            if (rg != null && rg.startsWith("bytes=")) {
+                String[] x = rg.substring(6).split("-", -1);
+                try {
+                    if (x[0].length() > 0) {
+                        a = Long.parseLong(x[0].trim());
+                        if (x.length > 1 && x[1].trim().length() > 0) z = Math.min(z, Long.parseLong(x[1].trim()));
+                    } else if (x.length > 1 && x[1].trim().length() > 0) {
+                        a = Math.max(0, len - Long.parseLong(x[1].trim()));
+                    }
+                    part = true;
+                } catch (NumberFormatException ignored) { }
+            }
+            if (a > z || a >= len) {
+                Map<String, String> m = cors();
+                m.put("Content-Range", "bytes */" + len);
+                return new WebResourceResponse("text/plain", "UTF-8", 416, "Range Not Satisfiable", m,
+                        new ByteArrayInputStream(new byte[0]));
+            }
+            FileInputStream in = new FileInputStream(f);
+            if (a > 0) in.skip(a);
+            Map<String, String> m = cors();
+            m.put("Accept-Ranges", "bytes");
+            m.put("Content-Length", String.valueOf(z - a + 1));
+            if (part) m.put("Content-Range", "bytes " + a + "-" + z + "/" + len);
+            return new WebResourceResponse(audioMime(path), null, part ? 206 : 200, part ? "Partial Content" : "OK", m,
+                    new LimIn(in, z - a + 1));
+        } catch (IOException e) {
+            return status(500, "Read error");
+        }
+    }
+
+    private String audioMime(String p) {
+        String l = p.toLowerCase();
+        if (l.endsWith(".mp3")) return "audio/mpeg";
+        if (l.endsWith(".m4a") || l.endsWith(".mp4")) return "audio/mp4";
+        if (l.endsWith(".aac")) return "audio/aac";
+        if (l.endsWith(".ogg") || l.endsWith(".oga") || l.endsWith(".opus")) return "audio/ogg";
+        if (l.endsWith(".wav")) return "audio/wav";
+        if (l.endsWith(".flac")) return "audio/flac";
+        return "application/octet-stream";
+    }
+
+    private void audioReport(String url, String st, long n) {
+        js("window.onAudioDl&&window.onAudioDl(" + JSONObject.quote(url) + "," + JSONObject.quote(st) + "," + n + ")");
+    }
+
+    private void downloadAudio(String url, int gen) {
+        if (gen != dlGen) { audioReport(url, "cancel", 0); return; }
+        File f = audioFile(url);
+        if (f.isFile() && f.length() > 0) { audioReport(url, "skip", f.length()); return; }
+        File t = new File(f.getPath() + ".part");
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(12000);
+            c.setReadTimeout(30000);
+            int code = c.getResponseCode();
+            if (code != 200) { audioReport(url, "err:HTTP " + code, 0); return; }
+            long total = c.getContentLength();
+            if (total > 0 && getFilesDir().getUsableSpace() < total + 50L * 1024 * 1024) {
+                audioReport(url, "err:فضای گوشی کافی نیست", 0);
+                return;
+            }
+            InputStream in = c.getInputStream();
+            FileOutputStream out = new FileOutputStream(t);
+            byte[] buf = new byte[32768];
+            long got = 0, last = 0;
+            int n;
+            try {
+                while ((n = in.read(buf)) > 0) {
+                    if (gen != dlGen) throw new IOException("cancel");
+                    out.write(buf, 0, n);
+                    got += n;
+                    if (got - last >= 524288) { last = got; audioReport(url, "p", got); }
+                }
+            } finally {
+                try { in.close(); } catch (IOException ignored) { }
+                try { out.close(); } catch (IOException ignored) { }
+            }
+            f.delete();
+            if (!t.renameTo(f)) { audioReport(url, "err:Cache error", 0); return; }
+            audioReport(url, "ok", got);
+        } catch (IOException e) {
+            t.delete();
+            String m = String.valueOf(e.getMessage());
+            audioReport(url, "cancel".equals(m) ? "cancel" : "err:" + m, 0);
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     private WebResourceResponse asset(Uri u) {
@@ -831,6 +996,59 @@ public class MainActivity extends Activity {
                     if (p != null) p.close();
                     if (bm != null) bm.recycle();
                 }
+            }
+        }
+
+        @JavascriptInterface
+        public void dlAudio(final String url) {
+            if (url == null || !url.startsWith("http")) return;
+            final int g = dlGen;
+            dlPool.execute(new Runnable() {
+                @Override
+                public void run() {
+                    downloadAudio(url, g);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void dlCancel() {
+            dlGen++;
+        }
+
+        @JavascriptInterface
+        public boolean hasAudio(String url) {
+            File f = audioFile(url);
+            return f.isFile() && f.length() > 0;
+        }
+
+        @JavascriptInterface
+        public void delAudio(String url) {
+            audioFile(url).delete();
+        }
+
+        @JavascriptInterface
+        public String storageInfo() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("audio", dirSize(audioDir(), false));
+                o.put("cache", dirSize(new File(getFilesDir(), "cache"), true));
+                o.put("free", getFilesDir().getUsableSpace());
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void clearDownloads() {
+            dlGen++;
+            File[] a = audioDir().listFiles();
+            if (a != null) for (int i = 0; i < a.length; i++) a[i].delete();
+            File[] c = new File(getFilesDir(), "cache").listFiles();
+            if (c != null) for (int i = 0; i < c.length; i++) {
+                String nm = c[i].getName();
+                if (!(nm.endsWith(".json") || nm.endsWith(".txt"))) c[i].delete();
             }
         }
 

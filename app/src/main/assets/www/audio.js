@@ -128,6 +128,8 @@ function renderSheikh() {
     box.appendChild(row);
   }
 
+  if (window.sheikhDlBtn && tr.length) { var sdb = sheikhDlBtn(sh); if (sdb) box.appendChild(sdb); }
+
   if (admin) {
     var ad = document.createElement('div'); ad.className = 'arow adm';
     ad.appendChild(mkBtn('+ از گوشی', 'sec', function () { addFromPhone(sh); }));
@@ -162,6 +164,7 @@ function renderSheikh() {
     bd.appendChild(tt2); if (st.textContent) bd.appendChild(st);
     r.appendChild(num); r.appendChild(bd);
     r.onclick = function () { playIdx(sh, idx); };
+    if (window.trackDlBtn) { var tdb = trackDlBtn(t, function () { renderSheikh(); }); if (tdb) r.appendChild(tdb); }
     if (admin) {
       var ctl = document.createElement('div'); ctl.className = 'tc';
       function cb(label, fn) { var b = document.createElement('button'); b.textContent = label; b.onclick = function (ev) { ev.stopPropagation(); fn(); }; ctl.appendChild(b); }

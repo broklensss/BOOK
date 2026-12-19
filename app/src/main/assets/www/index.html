@@ -166,6 +166,7 @@ body.fs:not(.chrome) #sview{top:0}
   <button class="ib" id="bNight" hidden>&#127769;</button>
   <button class="ib" id="bOff" hidden>&#11015;</button>
   <button class="ib" id="bSum" hidden style="font-size:13px;width:auto;padding:0 8px">ملخص</button>
+  <button class="ib" id="bDl" title="دانلود">&#11015;</button>
   <button class="ib" id="bShare">&#128242;</button>
   <button class="ib" id="bRef">&#8635;</button>
   <button class="ib" id="bAdm">&#9881;</button>
@@ -383,20 +384,7 @@ $('pn').onclick=function(){
   $('gs').onclick=function(){openSummary(cur)};
   $('go').onclick=function(){var n=parseInt($('pg').value,10);if(n>=1&&n<=cur.count){$('reader').scrollTop=(n-1)*boxH();closeModal()}};
 };
-$('bOff').onclick=function(){
-  if(!cur)return;var b=cur,n=b.count,i=0,done=0;toast('در حال ذخیره برای خواندن آفلاین...');
-  function next(){
-    if(i>=n)return;var k=++i;var im=new Image();
-    im.onload=im.onerror=function(){done++;if(done%10===0||done===n)toast('ذخیره شد: '+done+' / '+n);next()};
-    im.src=pageUrl(b,k);
-  }
-  next();next();next();
-  if(b.summary)fetch(BASE+b.id+'/'+b.summary+'?t='+Date.now()).then(function(x){return x.ok?x.text():''}).then(function(t){
-    var u=(t.match(/^@img .+$/gm)||[]).map(function(l){return BASE+b.id+'/'+l.slice(5).trim()}),k=0;
-    function nx(){if(k>=u.length)return;var im=new Image();im.onload=im.onerror=nx;im.src=u[k++]}
-    nx();nx();
-  }).catch(function(){});
-};
+$('bOff').onclick=function(){if(cur)dlBookUI(cur)};
 
 /* ---------- admin: GitHub API ---------- */
 function gh(m,p,body,tok){
@@ -729,7 +717,7 @@ function syncUI(){
   var inReader=!!cur&&!inSum&&!inD,deep=!!cur||inSum||inD||inAud;
   document.body.classList.toggle('rd',!!cur||inSum||inD);
   $('back').hidden=!deep;$('bNight').hidden=!inReader;$('bOff').hidden=!inReader;$('bSum').hidden=!inReader;
-  $('bRef').hidden=deep;$('bShare').hidden=deep;$('bAdm').hidden=deep;$('fab').hidden=deep||!admin||(typeof aTab!=='undefined'&&aTab==='news');
+  $('bRef').hidden=deep;$('bDl').hidden=deep||typeof Native==='undefined'||!Native.dlAudio;$('bShare').hidden=deep;$('bAdm').hidden=deep;$('fab').hidden=deep||!admin||(typeof aTab!=='undefined'&&aTab==='news');
 }
 $('bAdm').onclick=function(){
   if(admin){
@@ -864,5 +852,6 @@ syncUI();renderDCard();loadBooks();
 </script>
 <script src="audio.js"></script>
 <script src="news.js"></script>
+<script src="offline.js"></script>
 </body>
 </html>

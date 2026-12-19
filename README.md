@@ -17,3 +17,9 @@ It only works for public channels that have the web preview enabled. If the repo
 3. On your PC run `tools/make_session.py`; put its output in the repo secret `TG_SESSION`
    (plus secrets `TG_API_ID`, `TG_API_HASH`). Never share the session text.
 `fetch_news.py` (web preview reader) is kept for channels that do have a public preview.
+
+### Offline downloads
+First launch asks whether to download the whole library (books + audio) or let the user choose. The header ⬇ button
+opens the download manager; each book (⬇ in the reader), sheikh and track also has its own download button.
+Books are cached by the proxy in `files/cache`, audio in `files/audio` (served with Range support by `MainActivity`).
+Everything lives in the app's private storage and is removed with the app.

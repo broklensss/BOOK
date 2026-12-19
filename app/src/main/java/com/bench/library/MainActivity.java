@@ -122,6 +122,8 @@ public class MainActivity extends Activity {
             if (af.isFile()) return serveAudioFile(af, p, hdr);
         }
         if (RAW.equals(h) && p != null && p.contains("/library/") && !p.contains("/library/audio/")) return proxy(u, p);
+        if (h != null && p != null && bookHosts.contains(h.toLowerCase()) && BOOKFILE_RE.matcher(p).find())
+            return proxy(u, "/" + h.toLowerCase() + p);
         return null;
     }
 
@@ -129,6 +131,10 @@ public class MainActivity extends Activity {
 
     private static final java.util.regex.Pattern AUDIO_RE = java.util.regex.Pattern.compile(
             "\\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|wma|amr|mp4)$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    // hosts (e.g. your own file server) that hold book pages; their images/text are cached like GitHub's
+    private final java.util.Set<String> bookHosts = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+    private static final java.util.regex.Pattern BOOKFILE_RE = java.util.regex.Pattern.compile(
+            "\\.(jpe?g|png|webp|dat|txt|json)$", java.util.regex.Pattern.CASE_INSENSITIVE);
     private final ExecutorService dlPool = Executors.newSingleThreadExecutor();
     private volatile int dlGen = 0;
 
@@ -997,6 +1003,11 @@ public class MainActivity extends Activity {
                     if (bm != null) bm.recycle();
                 }
             }
+        }
+
+        @JavascriptInterface
+        public void setBookHost(String host) {
+            if (host != null && host.matches("[A-Za-z0-9.-]{3,100}")) bookHosts.add(host.toLowerCase());
         }
 
         @JavascriptInterface

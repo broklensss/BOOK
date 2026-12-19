@@ -18,10 +18,10 @@ function chkNews(r) {
   });
 }
 function getNews(src) {
-  if (src === 'raw') return fetch(BASE + 'news.json?t=' + Date.now()).then(chkNews);
+  if (src === 'raw') return tfetch(BASE + 'news.json?t=' + Date.now(), {}, 15000).then(chkNews);
   var h = { 'Accept': 'application/vnd.github.raw+json' };
   if (TOKEN) h['Authorization'] = 'Bearer ' + TOKEN;
-  return fetch(API + '/contents/library/news.json?ref=' + CFG.branch + '&t=' + Date.now(), { headers: h, cache: 'no-store' }).then(chkNews);
+  return tfetch(API + '/contents/library/news.json?ref=' + CFG.branch + '&t=' + Date.now(), { headers: h, cache: 'no-store' }, 9000).then(chkNews);
 }
 function loadNews() {
   getNews('api').catch(function () { return getNews('raw'); }).then(function (j) {

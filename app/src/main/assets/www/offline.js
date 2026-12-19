@@ -65,12 +65,12 @@ function preload(urls, cb) {
 }
 function summaryImgs(b) {
   if (!b.summary) return Promise.resolve([]);
-  return fetch(BASE + b.id + '/' + b.summary + '?t=' + Date.now()).then(function (x) { return x.ok ? x.text() : ''; }).then(function (t) {
-    return (t.match(/^@img .+$/gm) || []).map(function (l) { return BASE + b.id + '/' + l.slice(5).trim(); });
+  return fetch(bookBase(b) + b.summary + '?t=' + Date.now()).then(function (x) { return x.ok ? x.text() : ''; }).then(function (t) {
+    return (t.match(/^@img .+$/gm) || []).map(function (l) { return bookBase(b) + l.slice(5).trim(); });
   }).catch(function () { return []; });
 }
 function bookUrls(b) {
-  var u = []; if (b.cover) u.push(BASE + b.id + '/' + b.cover);
+  var u = []; if (b.cover) u.push(bookBase(b) + b.cover);
   for (var k = 1; k <= (b.count || 0); k++) u.push(pageUrl(b, k));
   return u;
 }
@@ -152,6 +152,8 @@ function runDownload(o) {
   bl.forEach(function (b) {
     p = p.then(function () {
       if (DL.cancel) return;
+      if (b.tx) fetch(bookBase(b) + 'text.dat').catch(function () { });
+      if (b.toc) fetch(bookBase(b) + 'toc.dat').catch(function () { });
       return summaryImgs(b).then(function (si) {
         bookN += si.length; upd();
         return preload(bookUrls(b).concat(si), function (ok) { bookDone++; hit(ok); upd(); });

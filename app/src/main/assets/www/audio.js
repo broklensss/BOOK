@@ -36,12 +36,13 @@ function chkAud(r) {
   });
 }
 function getAud(src) {
-  if (src === 'raw') return fetch(BASE + 'audio.json?t=' + Date.now()).then(chkAud);
+  if (src === 'raw') return tfetch(BASE + 'audio.json?t=' + Date.now(), {}, 15000).then(chkAud);
   var h = { 'Accept': 'application/vnd.github.raw+json' };
   if (TOKEN) h['Authorization'] = 'Bearer ' + TOKEN;
-  return fetch(API + '/contents/library/audio.json?ref=' + CFG.branch + '&t=' + Date.now(), { headers: h }).then(chkAud);
+  return tfetch(API + '/contents/library/audio.json?ref=' + CFG.branch + '&t=' + Date.now(), { headers: h, cache: 'no-store' }, 9000).then(chkAud);
 }
 function loadAudio() {
+  if (!AUD.sheikhs.length) { try { var c0 = JSON.parse(ls('aud:idx') || ''); if (c0 && c0.sheikhs && c0.sheikhs.length) { AUD = c0; afterAudioChange(); } } catch (e) { } }
   getAud('api').catch(function () { return getAud('raw'); }).then(function (j) {
     AUD = j; ls('aud:idx', JSON.stringify(j));
   }).catch(function () {

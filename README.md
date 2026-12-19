@@ -23,3 +23,15 @@ First launch asks whether to download the whole library (books + audio) or let t
 opens the download manager; each book (⬇ in the reader), sheikh and track also has its own download button.
 Books are cached by the proxy in `files/cache`, audio in `files/audio` (served with Range support by `MainActivity`).
 Everything lives in the app's private storage and is removed with the app.
+
+### Big library (v27)
+* Categories are multi-level: `علوم/حدیث/صحاح` (use `/`). Home shows folders + breadcrumb. Books have an optional author (`au`).
+* `tools/import_books.py` converts a whole folder of PDFs (sub-folders = categories, "Author - Title.pdf" = author/title)
+  into page images + `text.dat` (full-text search) + `toc.dat` (table of contents) and builds `index.json`.
+  With `--base https://your.server/books/` the pages are loaded from your own server (book field `base`).
+* App: global full-text search, bookmarks + notes, book contents, continue reading, list/grid view.
+
+### UX / stability (v28)
+* Settings (Aa): theme auto/light/dark, text size. Favorites (☆) + sorting. Cached library shows instantly, then refreshes.
+* Network calls to the GitHub API time out after 9 s and fall back to the raw CDN; a clear retry screen is shown when offline/filtered.
+* CI now runs a JavaScript syntax check before building the APK.

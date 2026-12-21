@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
     private static final int REQ_TSTORE = 6;
     private TransferServer transfer;
     private final java.util.List<TransferServer.Item> pendingFiles = new java.util.ArrayList<TransferServer.Item>();
-    private boolean transferMode, transferReceive;
+    private boolean transferMode, transferReceive, transferWithApp;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -543,7 +543,7 @@ public class MainActivity extends Activity {
         js("window.onFilesPicked&&window.onFilesPicked(" + list.size() + "," + (total / 1024) + ")");
     }
 
-    private String startTransferInternal(boolean receive) throws IOException {
+    private String startTransferInternal(boolean receive, boolean withApp) throws IOException {
         if (transfer != null) transfer.stop();
         String ips = localAddresses();
         if (ips.length() == 0) return "";
@@ -552,9 +552,18 @@ public class MainActivity extends Activity {
         StringBuilder tk = new StringBuilder();
         for (byte b : rb) tk.append("abcdefghijkmnpqrstuvwxyz23456789".charAt((b & 0xff) % 32));
         transfer = new TransferServer(this, tk.toString(), receive);
-        synchronized (pendingFiles) {
-            transfer.addAll(pendingFiles);
+        java.util.List<TransferServer.Item> all = new java.util.ArrayList<TransferServer.Item>();
+        if (withApp && !receive) {
+            File apk = copyApk();
+            all.add(new TransferServer.Item(Uri.parse("content://" + ApkProvider.AUTHORITY + "/" + ApkProvider.NAME),
+                    "BookApp.apk", "application/vnd.android.package-archive", apk.length()));
         }
+        if (!receive) {
+            synchronized (pendingFiles) {
+                all.addAll(pendingFiles);
+            }
+        }
+        transfer.addAll(all);
         int port = transfer.start();
         return port + "|" + ips + "|" + tk;
     }
@@ -633,38 +642,160 @@ public class MainActivity extends Activity {
         hotspot.start(this, new HotspotHelper.Result() {
             @Override
             public void ok(final String ssid, final String pass) {
-                new Thread(new Runnable() {
-                    @Override
-                    public void run() {
-                        try {
-                            String r = transferMode ? startTransferInternal(transferReceive) : startServerInternal();
-                            if (r.length() == 0) {
-                                hotspot.stop();
-                                js("window.onHotspot&&window.onHotspot({ok:false,reason:'noip'})");
-                                return;
-                            }
-                            String[] a = r.split("\\|");
-                            JSONObject o = new JSONObject();
-                            o.put("ok", true);
-                            o.put("ssid", ssid);
-                            o.put("pass", pass);
-                            o.put("port", a[0]);
-                            o.put("ips", a[1]);
-                            if (transferMode && a.length > 2) o.put("token", a[2]);
-                            js("window.onHotspot&&window.onHotspot(" + o.toString() + ")");
-                        } catch (Throwable e) {
-                            hotspot.stop();
-                            js("window.onHotspot&&window.onHotspot({ok:false,reason:'error'})");
-                        }
-                    }
-                }).start();
+                hotspotUp(ssid, pass);
             }
 
             @Override
             public void fail(String why) {
-                js("window.onHotspot&&window.onHotspot({ok:false,reason:" + JSONObject.quote(why) + "})");
+                // the private-hotspot API is picky on many phones: fall back to a Wi-Fi Direct group, which
+                // phones and iPhones can join like a normal Wi-Fi network
+                if (transferMode && (why.equals("nochan") || why.equals("incompat") || why.equals("generic") || why.equals("tether"))) {
+                    startP2p(why);
+                } else {
+                    js("window.onHotspot&&window.onHotspot({ok:false,reason:" + JSONObject.quote(why) + "})");
+                }
             }
         });
+    }
+
+    private void hotspotUp(final String ssid, final String pass) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String r = "";
+                    // the network interface gets its address a moment after the hotspot reports "started"
+                    for (int i = 0; i < 14 && r.length() == 0; i++) {
+                        r = transferMode ? startTransferInternal(transferReceive, transferWithApp) : startServerInternal();
+                        if (r.length() == 0) Thread.sleep(500);
+                    }
+                    if (r.length() == 0) {
+                        stopNetworks();
+                        js("window.onHotspot&&window.onHotspot({ok:false,reason:'noip'})");
+                        return;
+                    }
+                    String[] a = r.split("\\|");
+                    JSONObject o = new JSONObject();
+                    o.put("ok", true);
+                    o.put("ssid", ssid);
+                    o.put("pass", pass);
+                    o.put("port", a[0]);
+                    o.put("ips", a[1]);
+                    if (transferMode && a.length > 2) o.put("token", a[2]);
+                    js("window.onHotspot&&window.onHotspot(" + o.toString() + ")");
+                } catch (Throwable e) {
+                    stopNetworks();
+                    js("window.onHotspot&&window.onHotspot({ok:false,reason:'error'})");
+                }
+            }
+        }).start();
+    }
+
+    // ---------- Wi-Fi Direct group as a fallback "hotspot" ----------
+
+    private android.net.wifi.p2p.WifiP2pManager p2pMgr;
+    private android.net.wifi.p2p.WifiP2pManager.Channel p2pCh;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    private void startP2p(final String firstWhy) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (!wm.isWifiEnabled() && Build.VERSION.SDK_INT < 29) {
+                    try {
+                        wm.setWifiEnabled(true);
+                    } catch (Throwable ignored) {
+                    }
+                    for (int i = 0; i < 25 && !wm.isWifiEnabled(); i++) {
+                        try {
+                            Thread.sleep(200);
+                        } catch (InterruptedException ignored) {
+                        }
+                    }
+                }
+                if (!wm.isWifiEnabled()) {
+                    js("window.onHotspot&&window.onHotspot({ok:false,reason:'wifioff'})");
+                    return;
+                }
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        createP2pGroup(firstWhy);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void p2pFail(String firstWhy) {
+        js("window.onHotspot&&window.onHotspot({ok:false,reason:" + JSONObject.quote("p2p:" + firstWhy) + "})");
+    }
+
+    private void createP2pGroup(final String firstWhy) {
+        try {
+            p2pMgr = (android.net.wifi.p2p.WifiP2pManager) getSystemService(WIFI_P2P_SERVICE);
+            if (p2pMgr == null) {
+                p2pFail(firstWhy);
+                return;
+            }
+            p2pCh = p2pMgr.initialize(this, getMainLooper(), null);
+            p2pMgr.removeGroup(p2pCh, null);   // a stale group would make createGroup fail
+            ui.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        p2pMgr.createGroup(p2pCh, new android.net.wifi.p2p.WifiP2pManager.ActionListener() {
+                            @Override
+                            public void onSuccess() {
+                                pollP2p(firstWhy, 0);
+                            }
+
+                            @Override
+                            public void onFailure(int reason) {
+                                p2pFail(firstWhy);
+                            }
+                        });
+                    } catch (Throwable e) {
+                        p2pFail(firstWhy);
+                    }
+                }
+            }, 700);
+        } catch (Throwable e) {
+            p2pFail(firstWhy);
+        }
+    }
+
+    private void pollP2p(final String firstWhy, final int n) {
+        try {
+            p2pMgr.requestGroupInfo(p2pCh, new android.net.wifi.p2p.WifiP2pManager.GroupInfoListener() {
+                @Override
+                public void onGroupInfoAvailable(android.net.wifi.p2p.WifiP2pGroup g) {
+                    if (g != null && g.isGroupOwner() && g.getNetworkName() != null) {
+                        hotspotUp(g.getNetworkName(), g.getPassphrase() == null ? "" : g.getPassphrase());
+                    } else if (n < 14) {
+                        ui.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                pollP2p(firstWhy, n + 1);
+                            }
+                        }, 500);
+                    } else {
+                        p2pFail(firstWhy);
+                    }
+                }
+            });
+        } catch (Throwable e) {
+            p2pFail(firstWhy);
+        }
+    }
+
+    private void stopNetworks() {
+        if (hotspot != null) hotspot.stop();
+        try {
+            if (p2pMgr != null && p2pCh != null) p2pMgr.removeGroup(p2pCh, null);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void saveApkNow() {
@@ -1024,10 +1155,10 @@ public class MainActivity extends Activity {
 
         // same Wi-Fi / existing hotspot; returns "port|ip1,ip2|token" or ""
         @JavascriptInterface
-        public synchronized String startTransfer(boolean receive) {
+        public synchronized String startTransfer(boolean receive, boolean withApp) {
             try {
                 transferMode = true;
-                return startTransferInternal(receive);
+                return startTransferInternal(receive, withApp);
             } catch (Throwable e) {
                 return "";
             }
@@ -1035,15 +1166,92 @@ public class MainActivity extends Activity {
 
         // creates a private network first; the result arrives in window.onHotspot
         @JavascriptInterface
-        public void startTransferHotspot(final boolean receive) {
+        public void startTransferHotspot(final boolean receive, final boolean withApp) {
             transferMode = true;
             transferReceive = receive;
+            transferWithApp = withApp;
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
                     beginHotspot();
                 }
             });
+        }
+
+        // ----- helpers so the page can guide the person when the network cannot start by itself -----
+        @JavascriptInterface
+        public boolean locationOn() {
+            return HotspotHelper.locationEnabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean wifiOn() {
+            try {
+                return ((android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).isWifiEnabled();
+            } catch (Throwable e) {
+                return false;
+            }
+        }
+
+        // silent only on Android 9 and older; newer Android forbids apps from switching Wi-Fi on
+        @JavascriptInterface
+        public boolean enableWifi() {
+            try {
+                android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (wm.isWifiEnabled()) return true;
+                if (Build.VERSION.SDK_INT >= 29) return false;
+                return wm.setWifiEnabled(true);
+            } catch (Throwable e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String localIps() {
+            return localAddresses();
+        }
+
+        private void open(final Intent i, final Intent fallback) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        startActivity(i);
+                    } catch (Throwable e) {
+                        try {
+                            startActivity(fallback);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openLocationSettings() {
+            Intent i = new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+            open(i, new Intent(android.provider.Settings.ACTION_SETTINGS));
+        }
+
+        @JavascriptInterface
+        public void openWifiPanel() {
+            Intent i = Build.VERSION.SDK_INT >= 29 ? new Intent(android.provider.Settings.Panel.ACTION_WIFI)
+                    : new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS);
+            open(i, new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
+        }
+
+        @JavascriptInterface
+        public void openHotspotSettings() {
+            Intent i = new Intent();
+            i.setClassName("com.android.settings", "com.android.settings.TetherSettings");
+            open(i, new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS));
+        }
+
+        @JavascriptInterface
+        public void clearFiles() {
+            synchronized (pendingFiles) {
+                pendingFiles.clear();
+            }
         }
 
         @JavascriptInterface
@@ -1060,7 +1268,7 @@ public class MainActivity extends Activity {
             synchronized (pendingFiles) {
                 pendingFiles.clear();
             }
-            if (hotspot != null) hotspot.stop();
+            stopNetworks();
         }
 
         @JavascriptInterface
@@ -1249,7 +1457,7 @@ public class MainActivity extends Activity {
         synchronized (lock) { closePdf(); }
         if (apkServer != null) apkServer.stop();
         if (transfer != null) transfer.stop();
-        if (hotspot != null) hotspot.stop();
+        stopNetworks();
         if (tts != null) {
             tts.stop();
             tts.shutdown();

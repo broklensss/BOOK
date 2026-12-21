@@ -35,8 +35,8 @@ input[type=file]{width:100%;margin:6px 0 12px}
 <section id="dsec" hidden>
   <h2>ملفات للتنزيل</h2>
   <div id="list"></div>
-  <p style="margin:12px 0 0"><button id="all">تنزيل الكل</button></p>
-  <p class="mu" id="hint">إذا تنزّل ملف واحد فقط، اسمح للمتصفح بتنزيل عدة ملفات أو اضغط «تنزيل» لكل ملف.</p>
+  <p style="margin:12px 0 0" id="allp"><a class="b" id="all" href="all.zip">تنزيل الكل (ملف ZIP واحد)</a></p>
+  <p class="mu" id="hint"></p>
 </section>
 <section id="usec" hidden>
   <h2>إرسال ملفات إلى هذا الهاتف</h2>
@@ -57,6 +57,9 @@ function draw(j){
   $('empty').hidden=!!(items.length||recv);
   if(!items.length&&!recv)$('empty').textContent='لا توجد ملفات مشتركة الآن.';
   var s=JSON.stringify(items);if(s===sig)return;sig=s;
+  var tot=0,apk=false;items.forEach(function(it){tot+=Math.max(0,it.size);if(/\.apk$/i.test(it.name))apk=true});
+  $('allp').hidden=items.length<2||tot>3500000000;
+  $('hint').textContent=apk?'بعد تنزيل ملف التطبيق (.apk) افتحه ووافق على «التثبيت من هذا المصدر». يعمل على أندرويد فقط.':'اضغط «تنزيل» بجانب كل ملف، أو «تنزيل الكل» للحصول عليها جميعاً في ملف واحد.';
   var box=$('list');box.innerHTML='';
   items.forEach(function(it){
     var r=document.createElement('div');r.className='row';
@@ -72,12 +75,6 @@ function load(){
   x.onerror=function(){$('empty').hidden=false;$('empty').textContent='انقطع الاتصال بالهاتف. تأكد أنك على الشبكة نفسها.'};
   x.send();
 }
-$('all').onclick=function(){
-  items.forEach(function(it,i){setTimeout(function(){
-    var a=document.createElement('a');a.href='f/'+it.id;a.setAttribute('download',it.name);a.style.display='none';
-    document.body.appendChild(a);a.click();document.body.removeChild(a);
-  },i*900)});
-};
 $('fi').onchange=function(){$('up').disabled=!this.files.length};
 $('up').onclick=function(){
   var files=[].slice.call($('fi').files);if(!files.length||busy)return;

@@ -47,3 +47,9 @@ Not available on iPhone: offline download manager, spoken reading (TTS), app-to-
 ### v2.1: more news channels + file transfer
 * **News:** the admin can add/remove Telegram channels in the news tab ("+ قناة"). They are stored in `library/channels.json`; the `news.yml` action reads every channel into `library/news/<channel>.json` (public channels, same secrets as before).
 * **File transfer (نقل الملفات):** header button. Send any files or receive files phone to phone without internet (private hotspot or same Wi-Fi). The other phone (Android, iPhone, PC) only opens the link in a browser. Received files are saved in Download/BookApp. Code: `TransferServer.java`, `assets/www/transfer.html`, `transfer.js`.
+
+### v2.2
+Transfer server serves many phones at once (tested with 20 simultaneous downloads), live count of connected devices, "download all" as one ZIP, send the app itself to everyone, tap a QR to enlarge it, server and hotspot stop when the window is closed.
+
+### v2.3
+Automatic network now has a full fallback chain: private hotspot, then Wi-Fi Direct group, then a guided screen (location / Wi-Fi / hotspot settings) that detects the switch and continues by itself. Links refresh if the phone address changes.

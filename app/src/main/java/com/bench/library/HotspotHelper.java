@@ -20,8 +20,25 @@ class HotspotHelper {
 
     private WifiManager.LocalOnlyHotspotReservation res;
 
+    /** The hotspot API of Android 8-12 refuses to start while the location switch of the phone is off. */
+    static boolean locationEnabled(Context ctx) {
+        try {
+            android.location.LocationManager lm = (android.location.LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 28) return lm.isLocationEnabled();
+            return lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)
+                    || lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER);
+        } catch (Throwable e) {
+            return true;
+        }
+    }
+
     void start(Context ctx, final Result cb) {
+        stop();
         WifiManager wm = (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (Build.VERSION.SDK_INT < 33 && !locationEnabled(ctx)) {
+            cb.fail("noloc");
+            return;
+        }
         try {
             wm.startLocalOnlyHotspot(new WifiManager.LocalOnlyHotspotCallback() {
                 @Override
@@ -52,7 +69,7 @@ class HotspotHelper {
 
                 @Override
                 public void onFailed(int reason) {
-                    cb.fail("failed:" + reason);
+                    cb.fail(reason == 1 ? "nochan" : reason == 3 ? "incompat" : reason == 4 ? "tether" : "generic");
                 }
             }, new Handler(Looper.getMainLooper()));
         } catch (SecurityException e) {

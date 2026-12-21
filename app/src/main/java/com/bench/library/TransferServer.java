@@ -25,7 +25,13 @@ import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /**
  * Small HTTP server for phone-to-phone file transfer without internet.
@@ -55,9 +61,29 @@ class TransferServer {
     private volatile boolean running;
     private byte[] page;
 
-    volatile int hits, sentFiles, recvFiles;
-    volatile long sentBytes, recvBytes;
-    volatile String lastErr = "", current = "";
+    final AtomicInteger hits = new AtomicInteger(), sentFiles = new AtomicInteger(), recvFiles = new AtomicInteger();
+    final AtomicLong sentBytes = new AtomicLong(), recvBytes = new AtomicLong();
+    volatile String lastErr = "";
+
+    /** one entry per phone that talked to the server (many phones can be connected at the same time) */
+    static class Client {
+        final AtomicInteger done = new AtomicInteger(), active = new AtomicInteger();
+        volatile long seen;
+    }
+
+    private final Map<String, Client> clients = new ConcurrentHashMap<String, Client>();
+    private final Map<String, String> activeNames = new ConcurrentHashMap<String, String>();
+
+    private Client client(String ip) {
+        Client c = clients.get(ip);
+        if (c == null) {
+            Client n = new Client();
+            Client o = ((ConcurrentHashMap<String, Client>) clients).putIfAbsent(ip, n);
+            c = o == null ? n : o;
+        }
+        c.seen = System.currentTimeMillis();
+        return c;
+    }
     final List<String> recvNames = Collections.synchronizedList(new ArrayList<String>());
 
     TransferServer(Context ctx, String token, boolean receive) {
@@ -74,7 +100,10 @@ class TransferServer {
         ServerSocket s = null;
         for (int p = 8200; p < 8300 && s == null; p++) {
             try {
-                s = new ServerSocket(p);
+                ServerSocket t = new ServerSocket();
+                t.setReuseAddress(true);
+                t.bind(new java.net.InetSocketAddress(p), 256);
+                s = t;
             } catch (IOException ignored) {
                 s = null;
             }
@@ -125,14 +154,32 @@ class TransferServer {
     String statusJson() {
         try {
             JSONObject o = new JSONObject();
-            o.put("hits", hits);
-            o.put("sent", sentFiles);
-            o.put("sentKb", sentBytes / 1024);
-            o.put("recv", recvFiles);
-            o.put("recvKb", recvBytes / 1024);
-            o.put("cur", current);
+            int active = 0, finished = 0, total = items.size();
+            long now = System.currentTimeMillis();
+            int online = 0;
+            for (Client c : clients.values()) {
+                if (c.active.get() > 0) active++;
+                if (total > 0 && c.done.get() >= total) finished++;
+                if (c.active.get() > 0 || now - c.seen < 20000) online++;
+            }
+            o.put("hits", hits.get());
+            o.put("clients", clients.size());
+            o.put("online", online);
+            o.put("active", active);
+            o.put("finished", finished);
+            o.put("sent", sentFiles.get());
+            o.put("sentKb", sentBytes.get() / 1024);
+            o.put("recv", recvFiles.get());
+            o.put("recvKb", recvBytes.get() / 1024);
             o.put("err", lastErr);
-            o.put("total", items.size());
+            o.put("total", total);
+            JSONArray cur = new JSONArray();
+            int k = 0;
+            for (String v : activeNames.values()) {
+                if (k++ >= 3) break;
+                cur.put(v);
+            }
+            o.put("cur", cur);
             JSONArray a = new JSONArray();
             synchronized (recvNames) {
                 int from = Math.max(0, recvNames.size() - 5);
@@ -203,7 +250,9 @@ class TransferServer {
                 reply(o, 404, "Not Found", "text/plain", new byte[0], head);
                 return;
             }
-            hits++;
+            hits.incrementAndGet();
+            String ip = c.getInetAddress() == null ? "?" : c.getInetAddress().getHostAddress();
+            client(ip);
             String rest = path.substring(pre.length());
             if (rest.length() == 0) {
                 String h = "HTTP/1.1 302 Found\r\nLocation: " + pre + "/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
@@ -233,11 +282,13 @@ class TransferServer {
                     idx = -1;
                 }
                 if (idx < 0 || idx >= items.size()) reply(o, 404, "Not Found", "text/plain", new byte[0], head);
-                else sendFile(o, items.get(idx), range, head);
+                else sendFile(o, items.get(idx), range, head, ip);
+            } else if (rest.equals("/all.zip") && !items.isEmpty()) {
+                sendZip(o, head, ip);
             } else if (rest.equals("/up") && method.equals("POST")) {
                 if (!receive) reply(o, 403, "Forbidden", "text/plain", "receive is off".getBytes("UTF-8"), false);
                 else if (clen < 0) reply(o, 411, "Length Required", "text/plain", new byte[0], false);
-                else receiveFile(in, o, query, clen);
+                else receiveFile(in, o, query, clen, ip);
             } else {
                 reply(o, 404, "Not Found", "text/plain", new byte[0], head);
             }
@@ -278,7 +329,7 @@ class TransferServer {
         return n.replaceAll("[^A-Za-z0-9._-]", "_");
     }
 
-    private void sendFile(OutputStream o, Item it, String range, boolean head) throws IOException {
+    private void sendFile(OutputStream o, Item it, String range, boolean head, String ip) throws IOException {
         long total = it.size, from = 0, to = total - 1;
         boolean known = total >= 0, partial = false;
         if (known && range != null && range.startsWith("bytes=")) {
@@ -319,7 +370,10 @@ class TransferServer {
         if (head) return;
         InputStream in = ctx.getContentResolver().openInputStream(it.uri);
         if (in == null) throw new IOException("cannot open " + it.name);
-        current = it.name;
+        Client cl = client(ip);
+        String key = ip + "#" + Thread.currentThread().getId();
+        activeNames.put(key, it.name);
+        cl.active.incrementAndGet();
         try {
             long skipped = 0;
             while (skipped < from) {
@@ -334,17 +388,71 @@ class TransferServer {
                 if (n <= 0) break;
                 o.write(buf, 0, n);
                 left -= n;
-                sentBytes += n;
+                sentBytes.addAndGet(n);
             }
             if (known && left > 0) throw new IOException("short read");
             o.flush();
-            if (!known || to == total - 1) sentFiles++;
+            if (!known || to == total - 1) {
+                sentFiles.incrementAndGet();
+                cl.done.incrementAndGet();
+            }
         } finally {
-            current = "";
+            cl.active.decrementAndGet();
+            activeNames.remove(key);
             try {
                 in.close();
             } catch (IOException ignored) {
             }
+        }
+    }
+
+    // ---------- everything in one ZIP (one tap for the other phone) ----------
+
+    private void sendZip(OutputStream o, boolean head, String ip) throws IOException {
+        String h = "HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nCache-Control: no-store\r\n"
+                + "Content-Disposition: attachment; filename=\"BookApp-files.zip\"\r\nConnection: close\r\n\r\n";
+        o.write(h.getBytes("ISO-8859-1"));
+        if (head) return;
+        Client cl = client(ip);
+        String key = ip + "#" + Thread.currentThread().getId();
+        activeNames.put(key, "ZIP");
+        cl.active.incrementAndGet();
+        try {
+            ZipOutputStream z = new ZipOutputStream(o);
+            z.setLevel(0);
+            java.util.HashSet<String> used = new java.util.HashSet<String>();
+            byte[] buf = new byte[32768];
+            for (Item it : items) {
+                String n = cleanName(it.name);
+                String base = n, ext = "";
+                int dot = n.lastIndexOf('.');
+                if (dot > 0) {
+                    base = n.substring(0, dot);
+                    ext = n.substring(dot);
+                }
+                for (int i = 1; used.contains(n); i++) n = base + " (" + i + ")" + ext;
+                used.add(n);
+                InputStream in = ctx.getContentResolver().openInputStream(it.uri);
+                if (in == null) continue;
+                try {
+                    z.putNextEntry(new ZipEntry(n));
+                    int r;
+                    while ((r = in.read(buf)) > 0) {
+                        z.write(buf, 0, r);
+                        sentBytes.addAndGet(r);
+                    }
+                    z.closeEntry();
+                } finally {
+                    in.close();
+                }
+                sentFiles.incrementAndGet();
+                cl.done.incrementAndGet();
+            }
+            z.finish();
+            z.flush();
+        } finally {
+            cl.active.decrementAndGet();
+            activeNames.remove(key);
         }
     }
 
@@ -381,7 +489,7 @@ class TransferServer {
         return new File(dir, System.currentTimeMillis() + "_" + name);
     }
 
-    private void receiveFile(InputStream in, OutputStream o, String query, long clen) throws IOException {
+    private void receiveFile(InputStream in, OutputStream o, String query, long clen, String ip) throws IOException {
         String name = "file";
         for (String kv : query.split("&")) {
             if (kv.startsWith("name=")) {
@@ -413,7 +521,10 @@ class TransferServer {
         }
         if (out == null) throw new IOException("cannot open output");
         boolean ok = false;
-        current = name;
+        Client cl = client(ip);
+        String key = ip + "#" + Thread.currentThread().getId();
+        activeNames.put(key, name);
+        cl.active.incrementAndGet();
         try {
             byte[] buf = new byte[32768];
             long left = clen;
@@ -422,12 +533,13 @@ class TransferServer {
                 if (n < 0) throw new IOException("connection lost");
                 out.write(buf, 0, n);
                 left -= n;
-                recvBytes += n;
+                recvBytes.addAndGet(n);
             }
             out.flush();
             ok = true;
         } finally {
-            current = "";
+            cl.active.decrementAndGet();
+            activeNames.remove(key);
             try {
                 out.close();
             } catch (IOException ignored) {
@@ -438,7 +550,8 @@ class TransferServer {
                     v.put(MediaStore.Downloads.IS_PENDING, 0);
                     ctx.getContentResolver().update(uri, v, null, null);
                 }
-                recvFiles++;
+                recvFiles.incrementAndGet();
+                cl.done.incrementAndGet();
                 recvNames.add(name);
             } else {
                 if (uri != null) ctx.getContentResolver().delete(uri, null, null);

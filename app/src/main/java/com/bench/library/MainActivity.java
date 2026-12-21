@@ -78,6 +78,11 @@ public class MainActivity extends Activity {
     private String pendingVoice = "";
     private static final int REQ_PERM = 3;
     private static final int REQ_STORAGE = 4;
+    private static final int REQ_SEND = 5;
+    private static final int REQ_TSTORE = 6;
+    private TransferServer transfer;
+    private final java.util.List<TransferServer.Item> pendingFiles = new java.util.ArrayList<TransferServer.Item>();
+    private boolean transferMode, transferReceive;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -462,6 +467,20 @@ public class MainActivity extends Activity {
             }).start();
             return;
         }
+        if (req == REQ_SEND) {
+            if (res != RESULT_OK || data == null) {
+                js("window.onFilesPicked&&window.onFilesPicked(0,0)");
+                return;
+            }
+            final Intent di = data;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    collectFiles(di);
+                }
+            }).start();
+            return;
+        }
         if (req == REQ_PDF) {
             if (res != RESULT_OK || data == null || data.getData() == null) {
                 js("window.onPdf&&window.onPdf(null,0)");
@@ -475,6 +494,69 @@ public class MainActivity extends Activity {
                 }
             }).start();
         } else super.onActivityResult(req, res, data);
+    }
+
+    // ---------- file transfer (any files, phone to phone, no internet) ----------
+
+    private void collectFiles(Intent data) {
+        java.util.List<Uri> uris = new java.util.ArrayList<Uri>();
+        if (data.getClipData() != null) {
+            for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+        } else if (data.getData() != null) {
+            uris.add(data.getData());
+        }
+        java.util.List<TransferServer.Item> list = new java.util.ArrayList<TransferServer.Item>();
+        long total = 0;
+        for (Uri u : uris) {
+            String name = "file", mime = getContentResolver().getType(u);
+            long size = -1;
+            android.database.Cursor c = null;
+            try {
+                c = getContentResolver().query(u, null, null, null, null);
+                if (c != null && c.moveToFirst()) {
+                    int ni = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    int si = c.getColumnIndex(android.provider.OpenableColumns.SIZE);
+                    if (ni >= 0 && c.getString(ni) != null) name = c.getString(ni);
+                    if (si >= 0 && !c.isNull(si)) size = c.getLong(si);
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (c != null) c.close();
+            }
+            if (size < 0) {
+                try {
+                    android.content.res.AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(u, "r");
+                    if (afd != null) {
+                        size = afd.getLength();
+                        afd.close();
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            list.add(new TransferServer.Item(u, name, mime, size));
+            if (size > 0) total += size;
+        }
+        synchronized (pendingFiles) {
+            pendingFiles.clear();
+            pendingFiles.addAll(list);
+        }
+        js("window.onFilesPicked&&window.onFilesPicked(" + list.size() + "," + (total / 1024) + ")");
+    }
+
+    private String startTransferInternal(boolean receive) throws IOException {
+        if (transfer != null) transfer.stop();
+        String ips = localAddresses();
+        if (ips.length() == 0) return "";
+        byte[] rb = new byte[6];
+        new java.security.SecureRandom().nextBytes(rb);
+        StringBuilder tk = new StringBuilder();
+        for (byte b : rb) tk.append("abcdefghijkmnpqrstuvwxyz23456789".charAt((b & 0xff) % 32));
+        transfer = new TransferServer(this, tk.toString(), receive);
+        synchronized (pendingFiles) {
+            transfer.addAll(pendingFiles);
+        }
+        int port = transfer.start();
+        return port + "|" + ips + "|" + tk;
     }
 
     // ---------- sharing the app itself ----------
@@ -555,7 +637,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void run() {
                         try {
-                            String r = startServerInternal();
+                            String r = transferMode ? startTransferInternal(transferReceive) : startServerInternal();
                             if (r.length() == 0) {
                                 hotspot.stop();
                                 js("window.onHotspot&&window.onHotspot({ok:false,reason:'noip'})");
@@ -568,6 +650,7 @@ public class MainActivity extends Activity {
                             o.put("pass", pass);
                             o.put("port", a[0]);
                             o.put("ips", a[1]);
+                            if (transferMode && a.length > 2) o.put("token", a[2]);
                             js("window.onHotspot&&window.onHotspot(" + o.toString() + ")");
                         } catch (Throwable e) {
                             hotspot.stop();
@@ -634,6 +717,8 @@ public class MainActivity extends Activity {
         if (req == REQ_STORAGE) {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) saveApkNow();
             else js("window.onApkSaved&&window.onApkSaved('')");
+        } else if (req == REQ_TSTORE) {
+            // the person taps "receive" again after granting
         } else if (req == REQ_PERM) {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) launchHotspot();
             else js("window.onHotspot&&window.onHotspot({ok:false,reason:'perm'})");
@@ -834,6 +919,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void startHotspot() {
+            transferMode = false;
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
@@ -900,6 +986,80 @@ public class MainActivity extends Activity {
         public synchronized void stopServer() {
             if (apkServer != null) apkServer.stop();
             apkServer = null;
+            if (hotspot != null) hotspot.stop();
+        }
+
+        // ----- file transfer -----
+        @JavascriptInterface
+        public void pickFiles() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.setType("*/*");
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    try {
+                        startActivityForResult(i, REQ_SEND);
+                    } catch (Exception e) {
+                        web.evaluateJavascript("window.onFilesPicked&&window.onFilesPicked(0,0)", null);
+                    }
+                }
+            });
+        }
+
+        // false while the storage permission (Android 9 and older) is still missing; it is requested here
+        @JavascriptInterface
+        public boolean storageReady() {
+            if (Build.VERSION.SDK_INT >= 29 || Build.VERSION.SDK_INT < 23) return true;
+            if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) return true;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_TSTORE);
+                }
+            });
+            return false;
+        }
+
+        // same Wi-Fi / existing hotspot; returns "port|ip1,ip2|token" or ""
+        @JavascriptInterface
+        public synchronized String startTransfer(boolean receive) {
+            try {
+                transferMode = true;
+                return startTransferInternal(receive);
+            } catch (Throwable e) {
+                return "";
+            }
+        }
+
+        // creates a private network first; the result arrives in window.onHotspot
+        @JavascriptInterface
+        public void startTransferHotspot(final boolean receive) {
+            transferMode = true;
+            transferReceive = receive;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    beginHotspot();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String transferStatus() {
+            TransferServer t = transfer;
+            return t == null ? "{}" : t.statusJson();
+        }
+
+        @JavascriptInterface
+        public synchronized void stopTransfer() {
+            if (transfer != null) transfer.stop();
+            transfer = null;
+            transferMode = false;
+            synchronized (pendingFiles) {
+                pendingFiles.clear();
+            }
             if (hotspot != null) hotspot.stop();
         }
 
@@ -1088,6 +1248,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         synchronized (lock) { closePdf(); }
         if (apkServer != null) apkServer.stop();
+        if (transfer != null) transfer.stop();
         if (hotspot != null) hotspot.stop();
         if (tts != null) {
             tts.stop();

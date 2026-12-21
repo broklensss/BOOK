@@ -39,3 +39,11 @@ Everything lives in the app's private storage and is removed with the app.
 ### Arabic UI + polish (v29)
 * Whole interface translated to Arabic (RTL), Vazirmatn font bundled in assets/www/fonts, SVG icons instead of emoji in the header and tabs, larger touch targets.
 * Date format in news uses ar-EG.
+
+### iPhone / web (PWA)
+`python tools/make_pwa.py` builds docs/app (installable from Safari via Add to Home Screen). Enable GitHub Pages: Settings > Pages > main /docs. Open https://broklensss.github.io/BOOK/app/ on the iPhone.
+Not available on iPhone: offline download manager, spoken reading (TTS), app-to-app sharing, PDF upload for admin.
+
+### v2.1: more news channels + file transfer
+* **News:** the admin can add/remove Telegram channels in the news tab ("+ قناة"). They are stored in `library/channels.json`; the `news.yml` action reads every channel into `library/news/<channel>.json` (public channels, same secrets as before).
+* **File transfer (نقل الملفات):** header button. Send any files or receive files phone to phone without internet (private hotspot or same Wi-Fi). The other phone (Android, iPhone, PC) only opens the link in a browser. Received files are saved in Download/BookApp. Code: `TransferServer.java`, `assets/www/transfer.html`, `transfer.js`.

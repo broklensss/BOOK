@@ -1,37 +1,66 @@
 /* ---------- الأخبار: posts of a public Telegram channel (library/news.json, filled by a GitHub Action) ---------- */
-var NEWS = { posts: [], title: '', link: '', updated: '' };
+var NEWS = { posts: [], title: '', link: '', updated: '', channels: [] };
+var newsFilter = '';   // '' = all channels
 var newsViewSeen = 0;   // "new" marker used while the news tab is open
 
-function nId(p) { return parseInt(p.id, 10) || 0; }
+function nId(p) { if (!p._t) { var t = Date.parse(p.d); p._t = isNaN(t) ? (parseInt(p.id, 10) || 0) : t; } return p._t; }
 function newsMax(list) { var m = 0; (list || NEWS.posts).forEach(function (p) { if (nId(p) > m) m = nId(p); }); return m; }
-function newsBase() { return parseInt(ls('news:base'), 10) || 0; }
-function newsSeen() { var s = parseInt(ls('news:seen'), 10); return isNaN(s) ? newsBase() : s; }
+function newsBase() { return parseInt(ls('news:base2'), 10) || 0; }
+function newsSeen() { var s = parseInt(ls('news:seen2'), 10); return isNaN(s) ? newsBase() : s; }
 
 /* ---------- load ---------- */
-function chkNews(r) {
-  if (r.status === 404) return { posts: [] };
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.text().then(function (t) {
-    var j = JSON.parse(t);
-    if (!j || !Array.isArray(j.posts)) throw new Error('bad news file');
-    return j;
-  });
-}
-function getNews(src) {
-  if (src === 'raw') return tfetch(BASE + 'news.json?t=' + Date.now(), {}, 15000).then(chkNews);
+// library/channels.json = {"channels":[{"ch":"name","title":"..."}]}  (edited by the admin in the app)
+// library/news/<ch>.json = posts of one channel (written by the GitHub Action); library/news.json = legacy single channel
+function newsJson(path, src) {
+  if (src === 'raw') return tfetch(BASE + path + '?t=' + Date.now(), {}, 15000).then(chkNews);
   var h = { 'Accept': 'application/vnd.github.raw+json' };
   if (TOKEN) h['Authorization'] = 'Bearer ' + TOKEN;
-  return tfetch(API + '/contents/library/news.json?ref=' + CFG.branch + '&t=' + Date.now(), { headers: h, cache: 'no-store' }, 9000).then(chkNews);
+  return tfetch(API + '/contents/library/' + path + '?ref=' + CFG.branch + '&t=' + Date.now(), { headers: h, cache: 'no-store' }, 9000).then(chkNews);
+}
+function chkNews(r) {
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.text().then(function (t) { return JSON.parse(t); });
+}
+function getJson(path) { return newsJson(path, 'api').catch(function () { return newsJson(path, 'raw'); }); }
+function getChannels() {
+  return getJson('channels.json').then(function (j) { return j && Array.isArray(j.channels) ? j.channels.filter(function (c) { return c && c.ch; }) : null; });
+}
+function getNews() {
+  return getChannels().then(function (chs) {
+    if (!chs || !chs.length) {   // legacy: one channel in news.json
+      return getJson('news.json').then(function (j) {
+        j = j && Array.isArray(j.posts) ? j : { posts: [] };
+        var ch = j.ch || '', t = j.title || ch;
+        j.posts.forEach(function (p) { p.c = ch; p.ct = t; });
+        return { posts: j.posts, channels: ch ? [{ ch: ch, title: t, link: j.link || ('https://t.me/' + ch), updated: j.updated || '' }] : [], title: j.title || '', link: j.link || '', updated: j.updated || '', ch: ch, legacy: true };
+      });
+    }
+    return Promise.all(chs.map(function (c) {
+      return getJson('news/' + c.ch + '.json').catch(function () { return null; }).then(function (j) {
+        var t = (j && j.title) || c.title || c.ch;
+        var posts = j && Array.isArray(j.posts) ? j.posts : [];
+        posts.forEach(function (p) { p.c = c.ch; p.ct = t; });
+        return { ch: c.ch, title: t, link: (j && j.link) || ('https://t.me/' + c.ch), updated: (j && j.updated) || '', posts: posts, loaded: !!j };
+      });
+    })).then(function (rs) {
+      var all = []; rs.forEach(function (r) { all = all.concat(r.posts); });
+      all.sort(function (a, b) { return nId(b) - nId(a); });
+      var up = ''; rs.forEach(function (r) { if (r.updated > up) up = r.updated; });
+      return { posts: all, channels: rs.map(function (r) { return { ch: r.ch, title: r.title, link: r.link, updated: r.updated, loaded: r.loaded }; }), title: '', link: '', updated: up };
+    });
+  });
 }
 function loadNews() {
-  getNews('api').catch(function () { return getNews('raw'); }).then(function (j) {
+  getNews().then(function (j) {
     NEWS = j; ls('news:idx', JSON.stringify(j));
   }).catch(function () {
     try { NEWS = JSON.parse(ls('news:idx') || '') || { posts: [] }; } catch (x) { NEWS = { posts: [] }; }
     if (!NEWS.posts) NEWS = { posts: [] };
+    if (!NEWS.channels) NEWS.channels = [];
   }).then(function () {
     // first run: everything that already exists counts as read, only later posts are "new"
-    if (ls('news:base') === null || ls('news:base') === undefined || ls('news:base') === '') ls('news:base', String(newsMax()));
+    if (ls('news:base2') === null || ls('news:base2') === undefined || ls('news:base2') === '') ls('news:base2', String(newsMax()));
     afterNews();
   });
 }
@@ -70,9 +99,9 @@ function newsFor(sh) {
   var ks = shKeywords(sh); if (!ks.length) return [];
   return NEWS.posts.filter(function (p) { return postMatches(p, ks); });
 }
-function shSeen(sh) { var s = parseInt(ls('news:s:' + sh.id), 10); return isNaN(s) ? newsBase() : s; }
+function shSeen(sh) { var s = parseInt(ls('news:s2:' + sh.id), 10); return isNaN(s) ? newsBase() : s; }
 function shNewCount(sh) { var s = shSeen(sh); return newsFor(sh).filter(function (p) { return nId(p) > s; }).length; }
-function markShSeen(sh) { var m = newsMax(newsFor(sh)); if (m > shSeen(sh)) ls('news:s:' + sh.id, String(m)); updDots(); }
+function markShSeen(sh) { var m = newsMax(newsFor(sh)); if (m > shSeen(sh)) ls('news:s2:' + sh.id, String(m)); updDots(); }
 window.newsBadge = function (sh) { return shNewCount(sh); };
 window.newsMarkSheikh = markShSeen;
 
@@ -108,10 +137,10 @@ function summarize(t, n) {
   return (sp > n * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s،,.:؛]+$/, '') + '…';
 }
 var MEDIA_LABEL = { photo: '\uD83D\uDDBC صورة', video: '\uD83C\uDFAC فيديو', audio: '\uD83C\uDFA7 رسالة صوتية', file: '\uD83D\uDCCE ملف', poll: '\uD83D\uDCCA استطلاع' };
-function postCard(p, isNew) {
+function postCard(p, isNew, showCh) {
   var c = document.createElement('div'); c.className = 'npost' + (isNew ? ' nw' : '');
   var hd = document.createElement('div'); hd.className = 'nh';
-  var dt = document.createElement('span'); dt.textContent = fmtDate(p.d); hd.appendChild(dt);
+  var dt = document.createElement('span'); dt.textContent = (showCh && p.ct ? p.ct + ' · ' : '') + fmtDate(p.d); hd.appendChild(dt);
   if (isNew) { var nb = document.createElement('b'); nb.className = 'nbadge'; nb.textContent = 'جديد'; hd.appendChild(nb); }
   c.appendChild(hd);
   if (p.i) {
@@ -150,31 +179,109 @@ window.newsBlock = function (sh) {
 };
 
 /* ---------- news tab ---------- */
+function chanTitle(c) { return c.title || c.ch; }
 function renderNews() {
   var el = $('nlist'); el.innerHTML = '';
+  var chs = NEWS.channels || [];
+  if (newsFilter && !chs.some(function (c) { return c.ch === newsFilter; })) newsFilter = '';
   var head = document.createElement('div'); head.className = 'nhead';
-  var ti = document.createElement('div'); ti.className = 'nti'; ti.textContent = NEWS.title || 'أخبار القناة'; head.appendChild(ti);
-  if (NEWS.link) {
+  var ti = document.createElement('div'); ti.className = 'nti';
+  var cur = chs.filter(function (c) { return c.ch === newsFilter; })[0];
+  ti.textContent = cur ? chanTitle(cur) : (chs.length > 1 ? 'كل القنوات' : (chs[0] ? chanTitle(chs[0]) : 'أخبار القناة'));
+  head.appendChild(ti);
+  var tgt = cur || (chs.length === 1 ? chs[0] : null);
+  if (tgt) {
     var lb = document.createElement('button'); lb.className = 'sec'; lb.textContent = 'فتح القناة';
-    lb.onclick = function () { openExt(NEWS.link); }; head.appendChild(lb);
+    lb.onclick = function () { openExt(tgt.link || ('https://t.me/' + tgt.ch)); }; head.appendChild(lb);
+  }
+  if (admin) {
+    var ab = document.createElement('button'); ab.className = 'pri'; ab.textContent = '+ قناة'; ab.onclick = function () { askChannel(); }; head.appendChild(ab);
+    if (cur) { var rb = document.createElement('button'); rb.className = 'dng'; rb.textContent = 'حذف'; rb.onclick = function () { askDelChannel(cur); }; head.appendChild(rb); }
   }
   el.appendChild(head);
-  if (!NEWS.posts.length) {
+  if (chs.length > 1) {
+    var row = document.createElement('div'); row.className = 'chips';
+    [{ ch: '', title: 'الكل' }].concat(chs).forEach(function (c) {
+      var b = document.createElement('button'); b.className = 'chip' + (c.ch === newsFilter ? ' on' : ''); b.textContent = c.ch ? chanTitle(c) : c.title;
+      b.onclick = function () { newsFilter = c.ch; renderNews(); }; row.appendChild(b);
+    });
+    el.appendChild(row);
+  }
+  var posts = NEWS.posts.filter(function (p) { return !newsFilter || p.c === newsFilter; });
+  if (!posts.length) {
     var m = document.createElement('div'); m.id = 'amsg';
     m.textContent = admin
-      ? 'لا توجد منشورات بعد. في GitHub: افتح Actions ← Fetch channel news ← Run workflow. وإن بقيت فارغة فالقناة بلا معاينة عامة.'
+      ? (chs.length ? 'لا توجد منشورات بعد. تُحدَّث القنوات كل 15 دقيقة تقريباً، أو شغّل Actions ← Fetch channel news يدوياً. وإن بقيت فارغة فالقناة بلا معاينة عامة.' : 'لم تُضَف قناة بعد. اضغط «+ قناة».')
       : 'لا توجد أخبار بعد.';
     el.appendChild(m); return;
   }
-  NEWS.posts.forEach(function (p) { el.appendChild(postCard(p, nId(p) > newsViewSeen)); });
+  var multi = chs.length > 1;
+  posts.forEach(function (p) { el.appendChild(postCard(p, nId(p) > newsViewSeen, multi)); });
   var src = document.createElement('div'); src.className = 'mu nsrc';
-  src.textContent = 'المصدر: قناة تيليغرام «' + (NEWS.title || NEWS.ch || '') + '»' + (NEWS.updated ? ' — آخر تحديث: ' + fmtDate(NEWS.updated) : '');
+  var names = (cur ? [cur] : chs).map(chanTitle).join('، ');
+  src.textContent = 'المصدر: ' + (chs.length > 1 && !cur ? 'قنوات تيليغرام «' : 'قناة تيليغرام «') + names + '»' + (NEWS.updated ? ' — آخر تحديث: ' + fmtDate(NEWS.updated) : '');
   el.appendChild(src);
+}
+
+/* ---------- admin: add / remove channels ---------- */
+function chanFromInput(s) {
+  s = String(s || '').trim();
+  if (/joinchat|\/\+/.test(s)) return null;
+  var m = s.match(/(?:t\.me\/(?:s\/)?|telegram\.me\/|@)([A-Za-z][A-Za-z0-9_]{3,31})/) || s.match(/^([A-Za-z][A-Za-z0-9_]{3,31})$/);
+  return m ? m[1] : null;
+}
+function updateChannels(fn, n) {
+  n = n || 0;
+  return gh('GET', '/contents/library/channels.json?ref=' + CFG.branch).then(function (f) {
+    var o; try { o = JSON.parse(dec(f.content.replace(/\n/g, ''))); } catch (x) { o = null; }
+    return { sha: f.sha, obj: o };
+  }, function (e) { if (e.status === 404) return { sha: null, obj: null }; throw e; }).then(function (o) {
+    var obj = o.obj; if (!obj || !Array.isArray(obj.channels)) obj = { channels: (NEWS.channels || []).map(function (c) { return { ch: c.ch, title: c.title }; }) };
+    var res = fn(obj) || obj;
+    var body = { message: 'update channels', content: enc(JSON.stringify(res, null, 1)), branch: CFG.branch };
+    if (o.sha) body.sha = o.sha;
+    return gh('PUT', '/contents/library/channels.json', body).then(function () { return res; });
+  }).catch(function (e) {
+    if ((e.status === 409 || e.status === 422) && n < 3) return wait(1500 * (n + 1)).then(function () { return updateChannels(fn, n + 1); });
+    throw e;
+  });
+}
+function runNewsAction() {   // best effort: fetch the new channel right away instead of waiting for the 15-minute schedule
+  return gh('POST', '/actions/workflows/news.yml/dispatches', { ref: CFG.branch }).then(function () { return true; }, function () { return false; });
+}
+function askChannel() {
+  modal('<h3>إضافة قناة</h3><p class="mu">اكتب اسم القناة العامة في تيليغرام أو رابطها.</p><input id="cn" dir="ltr" placeholder="@channel_name  أو  t.me/channel_name"><div class="er" id="er"></div><button class="pri" id="go">إضافة</button> <button class="sec" id="mx">إلغاء</button>');
+  $('mx').onclick = closeModal;
+  $('go').onclick = function () {
+    var ch = chanFromInput($('cn').value);
+    if (!ch) { $('er').textContent = 'اكتب اسم قناة عامة صحيحاً (القنوات الخاصة غير مدعومة).'; return; }
+    if ((NEWS.channels || []).some(function (c) { return c.ch.toLowerCase() === ch.toLowerCase(); })) { $('er').textContent = 'هذه القناة مضافة بالفعل.'; return; }
+    $('go').disabled = true; $('er').textContent = 'جارٍ الحفظ...'; busy = true;
+    updateChannels(function (o) { o.channels.push({ ch: ch, title: ch }); return o; }).then(function () {
+      busy = false; closeModal();
+      NEWS.channels = (NEWS.channels || []).concat([{ ch: ch, title: ch }]); renderNews();
+      return runNewsAction().then(function (ok) { toast(ok ? 'تمت إضافة القناة، ستظهر منشوراتها بعد دقائق' : 'تمت إضافة القناة، ستظهر منشوراتها في التحديث القادم (حتى 15 دقيقة)'); });
+    }).catch(function (e) { busy = false; $('go').disabled = false; $('er').textContent = 'تعذّر الحفظ: ' + String((e && e.message) || e).replace(/</g, ''); });
+  };
+}
+function askDelChannel(c) {
+  modal('<h3>حذف قناة</h3><p class="mu" id="dm"></p><div class="er" id="er"></div><button class="dng" id="go">حذف</button> <button class="sec" id="mx">إلغاء</button>');
+  $('dm').textContent = 'هل تريد حذف «' + chanTitle(c) + '» من الأخبار؟';
+  $('mx').onclick = closeModal;
+  $('go').onclick = function () {
+    $('go').disabled = true; busy = true;
+    updateChannels(function (o) { o.channels = o.channels.filter(function (x) { return x.ch !== c.ch; }); return o; }).then(function () {
+      busy = false; closeModal(); newsFilter = '';
+      NEWS.channels = (NEWS.channels || []).filter(function (x) { return x.ch !== c.ch; });
+      NEWS.posts = NEWS.posts.filter(function (p) { return p.c !== c.ch; });
+      ls('news:idx', JSON.stringify(NEWS)); renderNews(); toast('تم الحذف');
+    }).catch(function (e) { busy = false; $('go').disabled = false; $('er').textContent = 'خطأ: ' + String((e && e.message) || e).replace(/</g, ''); });
+  };
 }
 window.newsOpened = function () {
   newsViewSeen = newsSeen();
   renderNews();
-  var m = newsMax(); if (m > newsSeen()) ls('news:seen', String(m));
+  var m = newsMax(); if (m > newsSeen()) ls('news:seen2', String(m));
   updDots();
 };
 

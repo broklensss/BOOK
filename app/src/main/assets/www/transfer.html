@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نقل الملفات</title>
+<style>
+:root{--bg:#f4f5f7;--fg:#1c1c1e;--card:#fff;--mut:#6b6b70;--acc:#1f6f54;--bd:#e2e3e6}
+@media (prefers-color-scheme:dark){:root{--bg:#121214;--fg:#ececee;--card:#1c1c1f;--mut:#9a9aa0;--acc:#4cc38a;--bd:#2c2c30}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;line-height:1.7}
+main{max-width:560px;margin:0 auto;padding:20px 14px 40px}
+h1{font-size:22px;margin:6px 0 2px}
+.sub{color:var(--mut);margin:0 0 16px;font-size:14px}
+section{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:0 0 14px}
+h2{font-size:17px;margin:0 0 10px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)}
+.row:first-of-type{border-top:0}
+.nm{flex:1;min-width:0;word-break:break-word}
+.sz{color:var(--mut);font-size:12px;direction:ltr;display:block}
+a.b,button{display:inline-block;border:0;border-radius:12px;background:var(--acc);color:#fff;padding:11px 18px;font-size:15px;font-family:inherit;text-decoration:none;cursor:pointer}
+button.sec{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+button:disabled{opacity:.5}
+.bar{height:8px;border-radius:4px;background:var(--bd);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.ok{color:var(--acc)}.er{color:#c0392b}
+.mu{color:var(--mut);font-size:14px}
+input[type=file]{width:100%;margin:6px 0 12px}
+</style>
+</head>
+<body>
+<main>
+<h1>نقل الملفات</h1>
+<p class="sub">يعمل مباشرة بين الهاتفين دون إنترنت — لا حاجة لتثبيت أي تطبيق.</p>
+<section id="dsec" hidden>
+  <h2>ملفات للتنزيل</h2>
+  <div id="list"></div>
+  <p style="margin:12px 0 0"><button id="all">تنزيل الكل</button></p>
+  <p class="mu" id="hint">إذا تنزّل ملف واحد فقط، اسمح للمتصفح بتنزيل عدة ملفات أو اضغط «تنزيل» لكل ملف.</p>
+</section>
+<section id="usec" hidden>
+  <h2>إرسال ملفات إلى هذا الهاتف</h2>
+  <input type="file" id="fi" multiple>
+  <button id="up" disabled>إرسال</button>
+  <div id="ulist"></div>
+</section>
+<p class="mu" id="empty">جارٍ الاتصال بالهاتف...</p>
+</main>
+<script>
+function $(i){return document.getElementById(i)}
+function fmt(n){if(n<0)return '';if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(0)+' KB';if(n<1073741824)return (n/1048576).toFixed(1)+' MB';return (n/1073741824).toFixed(2)+' GB'}
+var sig='',items=[],recv=false,busy=false;
+function draw(j){
+  items=j.items||[];recv=!!j.receive;
+  $('usec').hidden=!recv;
+  $('dsec').hidden=!items.length;
+  $('empty').hidden=!!(items.length||recv);
+  if(!items.length&&!recv)$('empty').textContent='لا توجد ملفات مشتركة الآن.';
+  var s=JSON.stringify(items);if(s===sig)return;sig=s;
+  var box=$('list');box.innerHTML='';
+  items.forEach(function(it){
+    var r=document.createElement('div');r.className='row';
+    var n=document.createElement('div');n.className='nm';n.textContent=it.name;
+    var z=document.createElement('span');z.className='sz';z.textContent=fmt(it.size);n.appendChild(z);
+    var a=document.createElement('a');a.className='b';a.textContent='تنزيل';a.href='f/'+it.id;a.setAttribute('download',it.name);
+    r.appendChild(n);r.appendChild(a);box.appendChild(r);
+  });
+}
+function load(){
+  var x=new XMLHttpRequest();x.open('GET','list?t='+Date.now());
+  x.onload=function(){try{draw(JSON.parse(x.responseText))}catch(e){}};
+  x.onerror=function(){$('empty').hidden=false;$('empty').textContent='انقطع الاتصال بالهاتف. تأكد أنك على الشبكة نفسها.'};
+  x.send();
+}
+$('all').onclick=function(){
+  items.forEach(function(it,i){setTimeout(function(){
+    var a=document.createElement('a');a.href='f/'+it.id;a.setAttribute('download',it.name);a.style.display='none';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+  },i*900)});
+};
+$('fi').onchange=function(){$('up').disabled=!this.files.length};
+$('up').onclick=function(){
+  var files=[].slice.call($('fi').files);if(!files.length||busy)return;
+  busy=true;$('up').disabled=true;$('ulist').innerHTML='';
+  var rows=files.map(function(f){
+    var r=document.createElement('div');r.className='row';r.style.display='block';
+    var n=document.createElement('div');n.className='nm';n.textContent=f.name+' ('+fmt(f.size)+')';
+    var st=document.createElement('div');st.className='mu';st.textContent='في الانتظار';
+    var b=document.createElement('div');b.className='bar';var i=document.createElement('i');b.appendChild(i);
+    r.appendChild(n);r.appendChild(st);r.appendChild(b);$('ulist').appendChild(r);
+    return {st:st,bar:i};
+  });
+  function send(k){
+    if(k>=files.length){busy=false;$('up').disabled=false;$('fi').value='';return}
+    var f=files[k],ui=rows[k],x=new XMLHttpRequest();
+    x.open('POST','up?name='+encodeURIComponent(f.name));
+    x.upload.onprogress=function(e){if(e.lengthComputable){var p=Math.round(e.loaded/e.total*100);ui.bar.style.width=p+'%';ui.st.textContent='جارٍ الإرسال '+p+'%'}};
+    x.onload=function(){if(x.status===200){ui.bar.style.width='100%';ui.st.textContent='تم الإرسال ✓';ui.st.className='ok'}else{ui.st.textContent='فشل الإرسال ('+x.status+')';ui.st.className='er'}send(k+1)};
+    x.onerror=function(){ui.st.textContent='انقطع الاتصال';ui.st.className='er';send(k+1)};
+    ui.st.textContent='جارٍ الإرسال 0%';
+    x.send(f);
+  }
+  send(0);
+};
+load();setInterval(load,4000);
+</script>
+</body>
+</html>

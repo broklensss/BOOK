@@ -186,6 +186,7 @@ button.pri,button.sec,button.dng{min-height:44px;font-weight:600}
   <button class="ib" id="bBm" title="العلامات" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
   <button class="ib" id="bSet" title="الإعدادات" style="font-size:16px;font-weight:700">Aa</button>
   <button class="ib" id="bDl" title="تنزيل"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg></button>
+  <button class="ib" id="bTr" title="نقل الملفات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4-4m-4 4l4 4"/></svg></button>
   <button class="ib" id="bShare" title="إرسال التطبيق"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6M12 15V3m0 0L8 7m4-4l4 4"/></svg></button>
   <button class="ib" id="bRef" title="تحديث"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
   <button class="ib" id="bAdm" title="المشرف"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></button>
@@ -765,7 +766,7 @@ function syncUI(){
   var inReader=!!cur&&!inSum&&!inD,deep=!!cur||inSum||inD||inAud;
   document.body.classList.toggle('rd',!!cur||inSum||inD);
   $('back').hidden=!deep;$('bNight').hidden=!inReader;$('bOff').hidden=!inReader;$('bSum').hidden=!inReader;$('bBm').hidden=!inReader;
-  $('bRef').hidden=deep;$('bSet').hidden=deep;$('bDl').hidden=deep||typeof Native==='undefined'||!Native.dlAudio;$('bShare').hidden=deep;$('bAdm').hidden=deep;$('fab').hidden=deep||!admin||(typeof aTab!=='undefined'&&aTab==='news');
+  $('bRef').hidden=deep;$('bSet').hidden=deep;$('bDl').hidden=deep||typeof Native==='undefined'||!Native.dlAudio;$('bShare').hidden=deep;$('bTr').hidden=deep;$('bAdm').hidden=deep;$('fab').hidden=deep||!admin||(typeof aTab!=='undefined'&&aTab==='news');
 }
 $('bAdm').onclick=function(){
   if(admin){
@@ -904,5 +905,6 @@ syncUI();renderDCard();loadBooks();
 <script src="offline.js"></script>
 <script src="lib.js"></script>
 <script src="ux.js"></script>
+<script src="transfer.js"></script>
 </body>
 </html>

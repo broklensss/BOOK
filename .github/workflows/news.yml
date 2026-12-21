@@ -15,18 +15,37 @@ jobs:
       - uses: actions/checkout@v5
       - name: Install Telethon
         run: pip install telethon
-      - name: Read the Telegram channel
+      - name: Read the Telegram channels
         env:
-          TG_CHANNEL: DarAltowhid_online
+          TG_CHANNEL: DarAltowhid_online   # used only while library/channels.json does not exist
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
-        run: python3 .github/scripts/fetch_news_tg.py
+        run: |
+          mkdir -p library/news
+          python3 - <<'PY' > channels.txt
+          import json, os, re
+          try:
+              l = [c['ch'] for c in json.load(open('library/channels.json', encoding='utf-8'))['channels'] if c.get('ch')]
+          except Exception:
+              l = []
+          l = [c for c in l if re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{3,31}', c)]
+          print('\n'.join(l or [os.environ['TG_CHANNEL']]))
+          PY
+          if [ -n "$TG_SESSION" ]; then S=fetch_news_tg.py; else S=fetch_news.py; fi
+          first=""
+          while read -r ch; do
+            [ -z "$ch" ] && continue
+            [ -z "$first" ] && first="$ch"
+            TG_CHANNEL="$ch" NEWS_OUT="library/news/$ch.json" python3 ".github/scripts/$S" || echo "::warning::channel $ch failed"
+          done < channels.txt
+          # keep library/news.json (first channel) for old app versions
+          if [ -n "$first" ] && [ -f "library/news/$first.json" ]; then cp "library/news/$first.json" library/news.json; fi
       - name: Commit if changed
         run: |
           git config user.name "news-bot"
           git config user.email "news-bot@users.noreply.github.com"
-          git add library/news.json
+          git add library/news library/news.json
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "update news"
           for i in 1 2 3; do

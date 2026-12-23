@@ -127,7 +127,7 @@ function openExt(url) {
 function fmtDate(iso) {
   try {
     var d = new Date(iso); if (isNaN(d.getTime())) return '';
-    return d.toLocaleString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString((window.LOCALE || 'ar-EG'), { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   } catch (e) { return String(iso || '').slice(0, 10); }
 }
 function summarize(t, n) {

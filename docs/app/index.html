@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<script src="i18n.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
@@ -181,6 +182,65 @@ header h1{font-size:18px;font-weight:700}
 .cb .chip{padding:6px 13px;min-height:34px}
 button.pri,button.sec,button.dng{min-height:44px;font-weight:600}
 #q{padding:13px 16px;border-radius:14px;font-size:16px}
+
+/* v30: bottom navigation, menu, Quran and adhkar */
+@font-face{font-family:'AmiriQuran';src:url('fonts/amiri-quran.woff2') format('woff2');font-display:swap}
+:root{--navh:60px}
+header #bSet,header #bDl,header #bTr,header #bShare,header #bRef,header #bAdm,header #bOff{display:none!important}
+.tabs{position:fixed;left:0;right:0;bottom:0;margin:0;border-radius:0;border:0;border-top:1px solid var(--bd);padding:4px 2px calc(4px + env(safe-area-inset-bottom,0px));gap:0;z-index:12;box-shadow:0 -1px 8px rgba(0,0,0,.06)}
+.tabs button{flex-direction:column;gap:2px;font-size:11px;font-weight:600;padding:6px 0 4px;border-radius:12px;color:var(--mut);background:transparent}
+.tabs button.on{background:transparent;color:var(--acc)}
+.tabs button.on svg{stroke-width:2.4}
+.tabs button svg{width:22px;height:22px}
+body.deep .tabs{display:none}
+#home{padding-bottom:96px}
+body:not(.deep) #mp{bottom:calc(var(--navh) + env(safe-area-inset-bottom,0px))}
+body.hasmp #home{padding-bottom:230px}
+body:not(.deep) #fab{bottom:calc(var(--navh) + 18px + env(safe-area-inset-bottom,0px))}
+body.hasmp:not(.deep) #fab{bottom:210px}
+.mi{display:flex;align-items:center;gap:14px;width:100%;text-align:start;padding:13px 6px;border:0;border-bottom:1px solid var(--bd);background:none;color:var(--fg);font-size:16px;border-radius:0;min-height:56px;margin:0}
+.mi:last-of-type{border-bottom:0}
+.mi svg,.mi .ico{flex:none;color:var(--acc);width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+.mi b{display:block;font-weight:600}.mi small{display:block;color:var(--mut);font-size:12.5px;margin-top:1px}
+.qcard{background:linear-gradient(135deg,#1f6f54,#2f8f6e);color:#fff;border-radius:16px;padding:14px 16px;margin:0 0 12px;cursor:pointer}
+.qcard small{opacity:.85}.qcard b{display:block;font-size:19px;margin:2px 0}
+.qrow{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:0 0 8px;color:var(--fg)}
+.qnum{flex:none;width:38px;height:38px;line-height:38px;text-align:center;border-radius:12px;background:var(--bg);color:var(--acc);font-weight:700;font-size:14px;border:1px solid var(--bd)}
+.qrow .qt{flex:1;min-width:0}.qrow .qt b{display:block;font-size:17px}.qrow .qt small{color:var(--mut);font-size:12.5px}
+.qar{font-family:'AmiriQuran','Amiri Quran',serif;font-size:22px;color:var(--acc);flex:none}
+#qview,#zview{position:fixed;top:52px;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);z-index:8}
+.qbar{position:sticky;top:0;z-index:3;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--card);border-bottom:1px solid var(--bd);padding:8px 10px}
+.qbar button{margin:0;min-height:40px;padding:6px 12px;font-size:14px}
+.qbar .sp{flex:1}
+.qbody{max-width:720px;margin:0 auto;padding:14px 14px 90px}
+.qbism,.qtext,.qaya,.dtext{font-family:'AmiriQuran','Amiri Quran','Traditional Arabic',serif}
+.qbism{text-align:center;font-size:1.7em;color:var(--acc);margin:6px 0 14px}
+.qtext{text-align:justify;line-height:2.5;font-size:var(--qfs,26px)}
+.qv{border-radius:8px;cursor:pointer}.qv.pl{background:rgba(47,143,110,.22)}.qv.bk{box-shadow:inset 0 -3px 0 #e0a800}
+.qn{display:inline-block;min-width:1.9em;height:1.9em;line-height:1.9em;text-align:center;border:1.5px solid var(--acc);border-radius:50%;font-size:.5em;color:var(--acc);margin:0 5px;font-family:Vazirmatn,system-ui,sans-serif;vertical-align:middle}
+.qcardA{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.qcardA.pl{border-color:var(--acc);background:rgba(47,143,110,.08)}
+.qaya{font-size:var(--qfs,26px);line-height:2.3;text-align:justify}
+.qtr{color:var(--fg);opacity:.9;font-size:15.5px;line-height:1.9;margin-top:6px;border-top:1px dashed var(--bd);padding-top:6px}
+.qmeta{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:12.5px;margin-bottom:4px}
+.qmeta .sp{flex:1}.qmeta button{background:none;border:0;color:var(--mut);font-size:19px;padding:4px 8px;min-height:36px;margin:0}
+.qsrc{color:var(--mut);font-size:12px;text-align:center;margin:18px 0 0}
+.qrow .qt b{line-height:1.7}
+#qq,#zq{width:100%;padding:13px 16px;border-radius:14px;font-size:16px;border:1px solid var(--bd);background:var(--card);color:var(--fg);margin:0 0 12px}
+.zhead{margin:0 0 8px;font-size:15px;color:var(--mut)}
+.zq{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:4px}
+.zq button{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:14px;padding:10px 14px;font-size:14.5px;min-height:46px;font-weight:600}
+.zq button.hot{background:var(--acc);color:#fff;border-color:var(--acc)}
+.dcard{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:0 0 12px}
+.dcard.done{opacity:.5}
+.dtext{font-size:var(--qfs,24px);line-height:2.3;text-align:justify}
+.dfoot{display:flex;align-items:center;gap:10px;margin-top:10px}
+.dfoot .sp{flex:1}
+.dcnt{min-width:76px;min-height:48px;border-radius:24px;border:0;background:var(--acc);color:#fff;font-size:18px;font-weight:700;margin:0}
+.dcard.done .dcnt{background:#6b6b70}
+.dsm{background:none;border:1px solid var(--bd);color:var(--mut);border-radius:20px;min-height:40px;padding:6px 14px;margin:0;font-size:13.5px}
+.zprog{position:sticky;top:0;z-index:3;background:var(--card);border-bottom:1px solid var(--bd);padding:10px 14px;display:flex;align-items:center;gap:10px}
+.zprog .bar{flex:1;height:8px;border-radius:4px;background:var(--bd);overflow:hidden}.zprog .bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .25s}
 body.web #bShare,body.web #bDl,body.web #bOff,body.web #bTr{display:none!important}
 </style>
 </head>
@@ -197,6 +257,7 @@ body.web #bShare,body.web #bDl,body.web #bOff,body.web #bTr{display:none!importa
   <button class="ib" id="bTr" title="نقل الملفات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13m0 0l-4-4m4 4l-4 4M17 17H4m0 0l4-4m-4 4l4 4"/></svg></button>
   <button class="ib" id="bShare" title="إرسال التطبيق"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6M12 15V3m0 0L8 7m4-4l4 4"/></svg></button>
   <button class="ib" id="bRef" title="تحديث"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+  <button class="ib" id="bMore" title="المزيد"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
   <button class="ib" id="bAdm" title="المشرف"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></button>
 </header>
 <main id="home">
@@ -208,6 +269,8 @@ body.web #bShare,body.web #bDl,body.web #bOff,body.web #bTr{display:none!importa
     <div id="msg"></div>
     <div id="grid"></div>
   </div>
+  <div id="qlist" hidden></div>
+  <div id="zlist" hidden></div>
   <div id="alist" hidden></div>
   <div id="nlist" hidden></div>
   <div id="dbg"></div>
@@ -216,6 +279,8 @@ body.web #bShare,body.web #bDl,body.web #bOff,body.web #bTr{display:none!importa
 <div id="dview" hidden><div id="dbox"></div></div>
 <div id="sview" hidden><div id="sbox" class="sumbox" dir="rtl"></div></div>
 <div id="aview" hidden><div id="abox"></div></div>
+<div id="qview" hidden></div>
+<div id="zview" hidden></div>
 <div id="mp" hidden>
   <div class="mpt"><b id="mpTitle"></b><small id="mpSub"></small></div>
   <div class="mps"><span id="mpCur">0:00</span><input type="range" id="mpSeek" min="0" max="1000" value="0"><span id="mpDur">--:--</span></div>
@@ -263,7 +328,7 @@ function getIdx(src){
 }
 var DEF={'usool-sitta':{summary:'summary.txt',cover:'cover.jpg'}};
 function fixBooks(a){a.forEach(function(b){var d=DEF[b.id];if(d)for(var k in d)if(!b[k])b[k]=d[k]});return a}
-function dbg(t){$('dbg').textContent='v2 | '+t+' | '+books.length}
+function dbg(t){$('dbg').textContent=admin?'v2 | '+t+' | '+books.length:''}
 function loadFail(e,err){
   var m=$('msg');m.innerHTML='';
   var p=document.createElement('div');p.textContent='تعذّر الاتصال. تحقّق من الإنترنت؛ وإن كان GitHub محجوباً في شبكتك فشغّل VPN.';m.appendChild(p);
@@ -432,7 +497,7 @@ $('reader').addEventListener('scroll',function(){
 $('reader').addEventListener('click',function(){
   if(!cur||inSum||inD)return;document.body.classList.toggle('chrome');
 });
-$('back').onclick=function(){if(inSum)closeSummary();else if(inD)closeDaily();else closeReader()};
+$('back').onclick=function(){if(window.inQ&&window.closeQ)closeQ();else if(window.inZ&&window.closeZ)closeZ();else if(inAud)closeAud();else if(inSum)closeSummary();else if(inD)closeDaily();else closeReader()};
 $('bNight').onclick=function(){var r=$('reader'),n=r.className==='night';r.className=n?'':'night';ls('night',n?'0':'1')};
 $('pn').onclick=function(){
   if(!cur)return;
@@ -771,9 +836,9 @@ $('bSum').onclick=function(){if(cur)openSummary(cur)};
 
 /* ---------- admin: login ---------- */
 function syncUI(){
-  var inReader=!!cur&&!inSum&&!inD,deep=!!cur||inSum||inD||inAud;
-  document.body.classList.toggle('rd',!!cur||inSum||inD);
-  $('back').hidden=!deep;$('bNight').hidden=!inReader;$('bOff').hidden=!inReader;$('bSum').hidden=!inReader;$('bBm').hidden=!inReader;
+  var inReader=!!cur&&!inSum&&!inD,deep=!!cur||inSum||inD||inAud||!!window.inQ||!!window.inZ;
+  document.body.classList.toggle('rd',!!cur||inSum||inD);document.body.classList.toggle('deep',deep);
+  $('back').hidden=!deep;$('bNight').hidden=!inReader;$('bOff').hidden=true;$('bSum').hidden=!inReader;$('bBm').hidden=!inReader;
   $('bRef').hidden=deep;$('bSet').hidden=deep;$('bDl').hidden=deep||typeof Native==='undefined'||!Native.dlAudio;$('bShare').hidden=deep;$('bTr').hidden=deep;$('bAdm').hidden=deep;$('fab').hidden=deep||!admin||(typeof aTab!=='undefined'&&aTab==='news');
 }
 $('bAdm').onclick=function(){
@@ -899,6 +964,8 @@ function doDelete(b){
 /* ---------- back button ---------- */
 window.appBack=function(){
   if(!$('modal').hidden){if(!busy)closeModal();return true}
+  if(window.inQ&&window.closeQ){closeQ();return true}
+  if(window.inZ&&window.closeZ){closeZ();return true}
   if(inAud){closeAud();return true}
   if(inSum){closeSummary();return true}
   if(inD){closeDaily();return true}
@@ -913,6 +980,9 @@ syncUI();renderDCard();loadBooks();
 <script src="offline.js"></script>
 <script src="lib.js"></script>
 <script src="ux.js"></script>
+<script src="nav.js"></script>
+<script src="quran.js"></script>
+<script src="adhkar.js"></script>
 <script src="transfer.js"></script>
 <script>if(!window.Native)document.documentElement.className+=' web';document.addEventListener('DOMContentLoaded',function(){if(!window.Native)document.body.classList.add('web')});if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
 </body>

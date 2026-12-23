@@ -54,7 +54,7 @@ function sorter() {
 /* settings dialog */
 function openSettings() {
   var th = ls('theme') || 'auto', z = parseFloat(ls('zoom') || '1') || 1;
-  modal('<h3>إعدادات المظهر</h3><div class="mu">السمة</div><div class="opt" id="oth"></div><div class="mu">حجم الخط والصفحات</div><div class="opt" id="ozm"></div><button class="sec" id="mx">إغلاق</button>');
+  modal('<h3>الإعدادات</h3><div class="mu">السمة</div><div class="opt" id="oth"></div><div class="mu">حجم الخط والصفحات</div><div class="opt" id="ozm"></div><div class="mu">اللغة</div><div class="opt notr" id="olg"></div><button class="sec" id="mx">إغلاق</button>');
   $('mx').onclick = closeModal;
   function row(id, items, cur, fn) {
     var el = $(id); el.innerHTML = '';
@@ -65,7 +65,8 @@ function openSettings() {
   }
   function drawT() { row('oth', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'داكن']], th, function (v) { th = v; ls('theme', v === 'auto' ? null : v); var d = document.documentElement; if (v === 'auto') d.removeAttribute('data-theme'); else d.setAttribute('data-theme', v); drawT(); }); }
   function drawZ() { row('ozm', [[0.9, 'صغير'], [1, 'عادي'], [1.15, 'كبير'], [1.3, 'كبير جداً']], z, function (v) { z = v; ls('zoom', v === 1 ? null : String(v)); document.documentElement.style.zoom = v; drawZ(); }); }
-  drawT(); drawZ();
+  function drawL() { row('olg', [['ar', 'العربية'], ['fa', 'فارسی']], LANG, function (v) { if (v !== LANG) setLang(v); }); }
+  drawT(); drawZ(); drawL();
 }
 document.getElementById('bSet').onclick = openSettings;
 document.getElementById('q').oninput = function () { render(); };

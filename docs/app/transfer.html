@@ -101,5 +101,15 @@ $('up').onclick=function(){
 };
 load();setInterval(load,4000);
 </script>
+<script>
+if(/^fa/i.test(navigator.language||'')){
+  var M={'نقل الملفات':'انتقال فایل‌ها','يعمل مباشرة بين الهاتفين دون إنترنت — لا حاجة لتثبيت أي تطبيق.':'مستقیم بین دو گوشی و بدون اینترنت کار می‌کند — نیازی به نصب برنامه نیست.','ملفات للتنزيل':'فایل‌ها برای دانلود','تنزيل الكل (ملف ZIP واحد)':'دانلود همه (یک فایل ZIP)','إرسال ملفات إلى هذا الهاتف':'ارسال فایل به این گوشی','إرسال':'ارسال','تنزيل':'دانلود','جارٍ الاتصال بالهاتف...':'در حال اتصال به گوشی...','لا توجد ملفات مشتركة الآن.':'فعلاً فایلی به اشتراک گذاشته نشده.','انقطع الاتصال بالهاتف. تأكد أنك على الشبكة نفسها.':'اتصال با گوشی قطع شد. مطمئن شوید روی همان شبکه‌اید.','في الانتظار':'در انتظار','تم الإرسال ✓':'ارسال شد ✓','انقطع الاتصال':'اتصال قطع شد','بعد تنزيل ملف التطبيق (.apk) افتحه ووافق على «التثبيت من هذا المصدر». يعمل على أندرويد فقط.':'بعد از دانلود فایل برنامه (.apk) آن را باز کنید و «نصب از این منبع» را تأیید کنید. فقط روی اندروید کار می‌کند.','اضغط «تنزيل» بجانب كل ملف، أو «تنزيل الكل» للحصول عليها جميعاً في ملف واحد.':'کنار هر فایل «دانلود» را بزنید، یا «دانلود همه» تا همه در یک فایل بیایند.'};
+  var tr=function(s){ if(M[s])return M[s]; return s.replace('جارٍ الإرسال','در حال ارسال').replace('فشل الإرسال','ارسال ناموفق') };
+  var walk=function(n){ if(n.nodeType===3){var t=tr(n.data);if(t!==n.data)n.data=t;return} if(n.nodeType===1&&n.className!=='nm'&&n.tagName!=='SCRIPT'){[].forEach.call(n.childNodes,walk)} };
+  document.documentElement.lang='fa'; document.title=M['نقل الملفات'];
+  walk(document.body);
+  new MutationObserver(function(ms){ms.forEach(function(m){ if(m.type==='characterData')walk(m.target); else [].forEach.call(m.addedNodes,walk)})}).observe(document.body,{childList:true,subtree:true,characterData:true});
+}
+</script>
 </body>
 </html>

@@ -53,3 +53,12 @@ Transfer server serves many phones at once (tested with 20 simultaneous download
 
 ### v2.3
 Automatic network now has a full fallback chain: private hotspot, then Wi-Fi Direct group, then a guided screen (location / Wi-Fi / hotspot settings) that detects the switch and continues by itself. Links refresh if the phone address changes.
+
+### v2.4
+* Cleaner UI: bottom tabs (Books, Quran, Adhkar, Audio, News) and one "more" menu instead of a crowded top bar.
+* Persian language (Settings > language). `assets/www/fa-dict.js` translates the interface at runtime.
+* Quran: KFGQPC Hafs text (via fawazahmed0/quran-api), no translations (removed in v2.5), Amiri Quran font (OFL), recitation from everyayah.com.
+* Adhkar: Hisn al-Muslim data from rn0x/Adhkar-json.
+
+### v2.5
+Quran translations removed (all three were by Shia translators). The Quran is shown in Arabic only.

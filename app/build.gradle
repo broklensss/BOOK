@@ -6,8 +6,8 @@ android {
         applicationId 'com.bench.library'
         minSdk 21
         targetSdk 34
-        versionCode 7
-        versionName '2.5'
+        versionCode 9
+        versionName '2.7'
     }
     signingConfigs {
         debug {

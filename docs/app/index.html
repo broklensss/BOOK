@@ -208,7 +208,7 @@ body.hasmp:not(.deep) #fab{bottom:210px}
 .qnum{flex:none;width:38px;height:38px;line-height:38px;text-align:center;border-radius:12px;background:var(--bg);color:var(--acc);font-weight:700;font-size:14px;border:1px solid var(--bd)}
 .qrow .qt{flex:1;min-width:0}.qrow .qt b{display:block;font-size:17px}.qrow .qt small{color:var(--mut);font-size:12.5px}
 .qar{font-family:'AmiriQuran','Amiri Quran',serif;font-size:22px;color:var(--acc);flex:none}
-#qview,#zview{position:fixed;top:52px;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);z-index:8}
+#qview,#zview,#wview{position:fixed;top:52px;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);z-index:8}
 .qbar{position:sticky;top:0;z-index:3;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--card);border-bottom:1px solid var(--bd);padding:8px 10px}
 .qbar button{margin:0;min-height:40px;padding:6px 12px;font-size:14px}
 .qbar .sp{flex:1}
@@ -227,6 +227,13 @@ body.hasmp:not(.deep) #fab{bottom:210px}
 .qsrc{color:var(--mut);font-size:12px;text-align:center;margin:18px 0 0}
 .qrow .qt b{line-height:1.7}
 #qq,#zq{width:100%;padding:13px 16px;border-radius:14px;font-size:16px;border:1px solid var(--bd);background:var(--card);color:var(--fg);margin:0 0 12px}
+@font-face{font-family:'Hafs';src:url('fonts/hafs.ttf') format('truetype');font-display:swap}
+.qtext,.qaya,.qbism,.dtext.kf,.qar.kf{font-family:'Hafs','AmiriQuran',serif}
+.qn{display:inline;border:0;border-radius:0;min-width:0;height:auto;line-height:inherit;margin:0 2px;font-family:'Hafs','AmiriQuran',serif;font-size:1em;vertical-align:baseline}
+@font-face{font-family:'AmiriText';src:url('fonts/amiri.woff2') format('woff2');font-display:swap}
+.dtext.zt{font-family:'AmiriText','AmiriQuran',serif;line-height:2.1;margin-bottom:6px}
+.dtext.kf{line-height:2.2;margin-bottom:6px}
+.zsrc{color:var(--mut);font-size:12px;line-height:1.7;margin-top:6px}
 .zhead{margin:0 0 8px;font-size:15px;color:var(--mut)}
 .zq{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:4px}
 .zq button{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:14px;padding:10px 14px;font-size:14.5px;min-height:46px;font-weight:600}
@@ -271,6 +278,7 @@ body.web #bShare,body.web #bDl,body.web #bOff,body.web #bTr{display:none!importa
   </div>
   <div id="qlist" hidden></div>
   <div id="zlist" hidden></div>
+  <div id="wlist" hidden></div>
   <div id="alist" hidden></div>
   <div id="nlist" hidden></div>
   <div id="dbg"></div>
@@ -281,6 +289,7 @@ body.web #bShare,body.web #bDl,body.web #bOff,body.web #bTr{display:none!importa
 <div id="aview" hidden><div id="abox"></div></div>
 <div id="qview" hidden></div>
 <div id="zview" hidden></div>
+<div id="wview" hidden></div>
 <div id="mp" hidden>
   <div class="mpt"><b id="mpTitle"></b><small id="mpSub"></small></div>
   <div class="mps"><span id="mpCur">0:00</span><input type="range" id="mpSeek" min="0" max="1000" value="0"><span id="mpDur">--:--</span></div>
@@ -497,7 +506,7 @@ $('reader').addEventListener('scroll',function(){
 $('reader').addEventListener('click',function(){
   if(!cur||inSum||inD)return;document.body.classList.toggle('chrome');
 });
-$('back').onclick=function(){if(window.inQ&&window.closeQ)closeQ();else if(window.inZ&&window.closeZ)closeZ();else if(inAud)closeAud();else if(inSum)closeSummary();else if(inD)closeDaily();else closeReader()};
+$('back').onclick=function(){if(window.inQ&&window.closeQ)closeQ();else if(window.inZ&&window.closeZ)closeZ();else if(window.inW&&window.closeW)closeW();else if(inAud)closeAud();else if(inSum)closeSummary();else if(inD)closeDaily();else closeReader()};
 $('bNight').onclick=function(){var r=$('reader'),n=r.className==='night';r.className=n?'':'night';ls('night',n?'0':'1')};
 $('pn').onclick=function(){
   if(!cur)return;
@@ -836,7 +845,7 @@ $('bSum').onclick=function(){if(cur)openSummary(cur)};
 
 /* ---------- admin: login ---------- */
 function syncUI(){
-  var inReader=!!cur&&!inSum&&!inD,deep=!!cur||inSum||inD||inAud||!!window.inQ||!!window.inZ;
+  var inReader=!!cur&&!inSum&&!inD,deep=!!cur||inSum||inD||inAud||!!window.inQ||!!window.inZ||!!window.inW;
   document.body.classList.toggle('rd',!!cur||inSum||inD);document.body.classList.toggle('deep',deep);
   $('back').hidden=!deep;$('bNight').hidden=!inReader;$('bOff').hidden=true;$('bSum').hidden=!inReader;$('bBm').hidden=!inReader;
   $('bRef').hidden=deep;$('bSet').hidden=deep;$('bDl').hidden=deep||typeof Native==='undefined'||!Native.dlAudio;$('bShare').hidden=deep;$('bTr').hidden=deep;$('bAdm').hidden=deep;$('fab').hidden=deep||!admin||(typeof aTab!=='undefined'&&aTab==='news');
@@ -966,6 +975,7 @@ window.appBack=function(){
   if(!$('modal').hidden){if(!busy)closeModal();return true}
   if(window.inQ&&window.closeQ){closeQ();return true}
   if(window.inZ&&window.closeZ){closeZ();return true}
+  if(window.inW&&window.closeW){closeW();return true}
   if(inAud){closeAud();return true}
   if(inSum){closeSummary();return true}
   if(inD){closeDaily();return true}
@@ -983,6 +993,7 @@ syncUI();renderDCard();loadBooks();
 <script src="nav.js"></script>
 <script src="quran.js"></script>
 <script src="adhkar.js"></script>
+<script src="dawah.js"></script>
 <script src="transfer.js"></script>
 <script>if(!window.Native)document.documentElement.className+=' web';document.addEventListener('DOMContentLoaded',function(){if(!window.Native)document.body.classList.add('web')});if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
 </body>

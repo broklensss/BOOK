@@ -2,6 +2,7 @@
 # Persian (fa) counterparts for the interface strings written after the first Arabic translation.
 # S: plain sentence replacements (applied first, longest first). X: regex replacements. R: single runs.
 S = {
+ 'أذكار الصباح':'اذکار صبح','أذكار المساء':'اذکار شام',
  'أركان الإسلام':'ارکان اسلام',
  'أركان الإيمان':'ارکان ایمان',
  'تتمة العقيدة':'تکملهٔ عقیده',

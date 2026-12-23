@@ -2,12 +2,13 @@
 (function () {
   var ZD = null, ZL = null, done = {}, curC = null, FS = parseFloat(ls('z:fs')) || 24;
   window.inZ = false;
-  var QUICK = [[1, 'أذكار الصباح والمساء'], [27, 'أذكار بعد الصلاة'], [2, 'أذكار النوم'], [3, 'أذكار الاستيقاظ'], [96, 'دعاء السفر']];
+  var QUICK = [[1, 'أذكار الصباح'], [200, 'أذكار المساء'], [27, 'أذكار بعد الصلاة'], [2, 'أذكار النوم'], [3, 'أذكار الاستيقاظ'], [96, 'دعاء السفر']];
 
   function nd(n) { try { return Number(n).toLocaleString(LANG === 'fa' ? 'fa-IR' : 'ar-EG', { useGrouping: false }); } catch (e) { return String(n); } }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function norm(s) { return String(s).replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ی/g, 'ي').replace(/ک/g, 'ك'); }
-  function cname(c) { return (LANG === 'fa' && window.FA_CATS && FA_CATS[c.id]) || c.c; }
+  function cname(c) { return (LANG === 'fa' && (c.fa || (window.FA_CATS && FA_CATS[c.id]))) || c.c; }
+  function plainText(x) { return x.p.map(function (s) { return s[0] === 'q' ? '﴿' + s[2] + '﴾' : s[1]; }).join(' '); }
   function zLoad() {
     if (ZD) return Promise.resolve(ZD);
     if (ZL) return ZL;
@@ -33,16 +34,18 @@
     var q = el('div', 'zq');
     QUICK.forEach(function (x, i) {
       var c = byId(x[0]); if (!c) return;
-      var b = el('button', i === 0 && hot ? 'hot' : '', x[1]); b.onclick = function () { openZ(x[0]); }; q.appendChild(b);
+      var b = el('button', (x[0] === 1 && hot === 'الصباح') || (x[0] === 200 && hot === 'المساء') ? 'hot' : '', x[1]); b.onclick = function () { openZ(x[0]); }; q.appendChild(b);
     });
     box.appendChild(q);
     var inp = el('input'); inp.id = 'zq'; inp.setAttribute('placeholder', 'ابحث في الأذكار...'); inp.value = window.__zq || ''; box.appendChild(inp);
     var list = el('div'); box.appendChild(list);
     var draw = function () {
       window.__zq = inp.value; var t = norm(inp.value.trim()); list.innerHTML = '';
+      var num = 0;
       ZD.forEach(function (c) {
+        num++; list.setAttribute('data-n', num);
         if (t && norm(c.c).indexOf(t) < 0 && norm(cname(c)).indexOf(t) < 0) return;
-        var r = el('button', 'qrow'); r.appendChild(el('span', 'qnum', nd(c.id)));
+        var r = el('button', 'qrow'); r.appendChild(el('span', 'qnum', nd(list.getAttribute('data-n'))));
         var tt = el('span', 'qt'); tt.appendChild(el('b', null, cname(c)));
         tt.appendChild(el('small', null, nd(c.a.length) + ' ' + (c.a.length >= 3 && c.a.length <= 10 ? 'أذكار' : 'ذكر')));
         r.appendChild(tt); r.onclick = function () { openZ(c.id); }; list.appendChild(r);
@@ -79,9 +82,12 @@
     var body = el('div', 'qbody'); v.appendChild(body);
     c.a.forEach(function (x, i) {
       var card = el('div', 'dcard'); card.id = 'zc' + i;
-      card.appendChild(el('div', 'dtext notr', x.t));
+      x.p.forEach(function (s) {
+        card.appendChild(s[0] === 'q' ? el('div', 'dtext kf notr', s[1]) : el('div', 'dtext zt notr', s[1]));
+      });
+      if (x.s) card.appendChild(el('div', 'zsrc notr', x.s));
       var f = el('div', 'dfoot');
-      var cp = el('button', 'dsm', 'نسخ'); cp.onclick = function () { try { navigator.clipboard.writeText(x.t).then(function () { toast('تم النسخ'); }, function () { toast('تعذّر النسخ'); }); } catch (e) { toast('تعذّر النسخ'); } };
+      var cp = el('button', 'dsm', 'نسخ'); cp.onclick = function () { try { navigator.clipboard.writeText(plainText(x)).then(function () { toast('تم النسخ'); }, function () { toast('تعذّر النسخ'); }); } catch (e) { toast('تعذّر النسخ'); } };
       f.appendChild(cp); f.appendChild(el('span', 'sp'));
       var b = el('button', 'dcnt'); b.id = 'zb' + i; f.appendChild(b);
       b.onclick = function () {

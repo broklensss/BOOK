@@ -2,8 +2,8 @@
 (function () {
   var FA_NAMES = ['فاتحه', 'بقره', 'آل‌عمران', 'نساء', 'مائده', 'انعام', 'اعراف', 'انفال', 'توبه', 'یونس', 'هود', 'یوسف', 'رعد', 'ابراهیم', 'حجر', 'نحل', 'اسراء', 'کهف', 'مریم', 'طه', 'انبیاء', 'حج', 'مؤمنون', 'نور', 'فرقان', 'شعراء', 'نمل', 'قصص', 'عنکبوت', 'روم', 'لقمان', 'سجده', 'احزاب', 'سبأ', 'فاطر', 'یس', 'صافات', 'ص', 'زمر', 'غافر', 'فصلت', 'شوری', 'زخرف', 'دخان', 'جاثیه', 'احقاف', 'محمد', 'فتح', 'حجرات', 'ق', 'ذاریات', 'طور', 'نجم', 'قمر', 'الرحمن', 'واقعه', 'حدید', 'مجادله', 'حشر', 'ممتحنه', 'صف', 'جمعه', 'منافقون', 'تغابن', 'طلاق', 'تحریم', 'ملک', 'قلم', 'حاقه', 'معارج', 'نوح', 'جن', 'مزمل', 'مدثر', 'قیامت', 'انسان', 'مرسلات', 'نبأ', 'نازعات', 'عبس', 'تکویر', 'انفطار', 'مطففین', 'انشقاق', 'بروج', 'طارق', 'اعلی', 'غاشیه', 'فجر', 'بلد', 'شمس', 'لیل', 'ضحی', 'انشراح', 'تین', 'علق', 'قدر', 'بینه', 'زلزله', 'عادیات', 'قارعه', 'تکاثر', 'عصر', 'همزه', 'فیل', 'قریش', 'ماعون', 'کوثر', 'کافرون', 'نصر', 'مسد', 'اخلاص', 'فلق', 'ناس'];
   // first verse of each juz: [surah, ayah]
-  var JUZ = [[1, 1], [2, 142], [2, 253], [3, 93], [4, 24], [4, 148], [5, 82], [6, 111], [7, 88], [8, 41], [9, 93], [11, 6], [12, 53], [15, 1], [17, 1], [18, 75], [21, 1], [23, 1], [25, 21], [27, 56], [29, 46], [33, 31], [36, 28], [39, 32], [41, 47], [46, 1], [51, 31], [58, 1], [67, 1], [78, 1]];
-  var BISM = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
+  var JUZ = [[1, 1], [2, 142], [2, 253], [3, 92], [4, 24], [4, 148], [5, 82], [6, 111], [7, 88], [8, 41], [9, 94], [11, 6], [12, 53], [15, 1], [17, 1], [18, 75], [21, 1], [23, 1], [25, 21], [27, 56], [29, 46], [33, 31], [36, 28], [39, 32], [41, 47], [46, 1], [51, 31], [58, 1], [67, 1], [78, 1]];
+  var BISM = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
   var QD = null, QL = null, view = 'surah', qs = 0, FS = parseFloat(ls('q:fs')) || 26;
   var MODE = ls('q:mode') || 'mushaf';
@@ -79,7 +79,7 @@
         var s = QD[j[0] - 1], r = el('button', 'qrow'); r.appendChild(el('span', 'qnum', nd(i + 1)));
         var tt = el('span', 'qt'); tt.appendChild(el('b', null, 'الجزء ' + nd(i + 1)));
         tt.appendChild(el('small', null, (LANG === 'fa' ? 'سوره ' : 'سورة ') + sname(s) + ' — ' + nd(j[1])));
-        r.appendChild(tt); r.appendChild(el('span', 'qar notr', s.v[j[1] - 1].split(' ').slice(0, 3).join(' ')));
+        r.appendChild(tt); r.appendChild(el('span', 'qar kf notr', s.v[j[1] - 1].split(' ').slice(0, 3).join(' ')));
         r.onclick = function () { openQuran(j[0], j[1]); }; box.appendChild(r);
       });
     } else {
@@ -90,11 +90,15 @@
         var r = el('button', 'qrow'); r.appendChild(el('span', 'qnum', nd(p[1])));
         var tt = el('span', 'qt'); tt.appendChild(el('b', null, (LANG === 'fa' ? 'سوره ' : 'سورة ') + sname(s)));
         tt.appendChild(el('small', null, 'الآية ' + nd(p[1])));
-        r.appendChild(tt); r.appendChild(el('span', 'qar notr', s.v[p[1] - 1].split(' ').slice(0, 3).join(' ')));
+        r.appendChild(tt); r.appendChild(el('span', 'qar kf notr', s.v[p[1] - 1].split(' ').slice(0, 3).join(' ')));
         r.onclick = function () { openQuran(+p[0], +p[1]); }; box.appendChild(r);
       });
     }
   }
+
+  window.qData = qLoad;
+  window.qMark = function (n) { return '\u00a0' + String(n).replace(/\d/g, function (c) { return String.fromCharCode(0x660 + +c); }); };   // the KFGQPC font draws these digits as the verse-end sign
+  window.qSurahName = function (n) { return sname(QD[n - 1]); };
 
   /* ----- reader ----- */
   window.openQuran = function (s, a) {
@@ -127,7 +131,7 @@
       var t = el('div', 'qtext notr'); t.dir = 'rtl';
       s.v.forEach(function (txt, i) {
         var sp = el('span', 'qv'); sp.id = 'qa' + (i + 1); sp.setAttribute('data-a', i + 1);
-        sp.appendChild(document.createTextNode(txt + ' ')); sp.appendChild(el('span', 'qn', nd(i + 1)));
+        sp.appendChild(document.createTextNode(txt + ' ')); sp.appendChild(el('span', 'qn', qMark(i + 1)));
         sp.onclick = function () { ayaSheet(i + 1); }; t.appendChild(sp); t.appendChild(document.createTextNode(' '));
         if (hasBm(qs, i + 1)) sp.classList.add('bk');
       });
@@ -139,7 +143,7 @@
         var pb = el('button', null, '▶'); pb.onclick = function () { playAya(qs, i + 1); }; m.appendChild(pb);
         var bb = el('button', null, hasBm(qs, i + 1) ? '★' : '☆'); bb.onclick = function () { var on = toggleBm(qs, i + 1); bb.textContent = on ? '★' : '☆'; toast(on ? 'تمت إضافة العلامة' : 'أُزيلت العلامة'); }; m.appendChild(bb);
         var mb = el('button', null, '⋯'); mb.onclick = function () { ayaSheet(i + 1); }; m.appendChild(mb);
-        c.appendChild(m); c.appendChild(el('div', 'qaya notr', txt));
+        c.appendChild(m); c.appendChild(el('div', 'qaya notr', txt + qMark(i + 1)));
         body.appendChild(c);
       });
     }
@@ -177,7 +181,7 @@
     $('sPl').onclick = function () { closeModal(); playAya(qs, a); };
     $('sBm').onclick = function () { var on = toggleBm(qs, a); closeModal(); toast(on ? 'تمت إضافة العلامة' : 'أُزيلت العلامة'); var e = $('qa' + a); if (e && MODE === 'mushaf') e.classList.toggle('bk', on); };
     $('sCp').onclick = function () {
-      var txt = s.v[a - 1] + '\n[' + s.a + ' : ' + a + ']';
+      var txt = (s.c || s.v)[a - 1] + '\n[' + s.a + ' : ' + a + ']';
       closeModal();
       try { navigator.clipboard.writeText(txt).then(function () { toast('تم النسخ'); }, function () { toast('تعذّر النسخ'); }); } catch (e) { toast('تعذّر النسخ'); }
     };

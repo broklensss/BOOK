@@ -62,3 +62,10 @@ Automatic network now has a full fallback chain: private hotspot, then Wi-Fi Dir
 
 ### v2.5
 Quran translations removed (all three were by Shia translators). The Quran is shown in Arabic only.
+
+### v2.6
+New "Dawah" tab: Quran verses about tawhid, supplication and intercession (dawah.js; verse text is read from data/quran.json).
+
+### v2.7
+* Quran display uses the official KFGQPC Hafs v18 text with its matching font (fonts/hafs.ttf), from thetruetruth/quran-data-kfgqpc; standard-Unicode text is kept for copy. Juz 4 and 11 start points corrected.
+* Adhkar rebuilt by tools/make_adhkar.py: morning and evening are separate lists (Seen-Arabic/Morning-And-Evening-Adhkar-DB, with sources), Quranic passages are replaced by the mushaf text, formatting cleaned. Font: Amiri.

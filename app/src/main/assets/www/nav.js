@@ -8,11 +8,12 @@
   }
   var tQ = mk('tQuran', 'القرآن', '<path d="M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zM12 6.5v13"/>');
   var tZ = mk('tAdhkar', 'الأذكار', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>');
-  tabs.insertBefore(tQ, tA); tabs.insertBefore(tZ, tA);
+  var tW = mk('tDawah', T('الدعوة', 'دعوت'), '<path d="M4 10v4l11 5V5zM15 9a3 3 0 0 1 0 6M7 15v5h3v-4"/>');
+  tabs.insertBefore(tQ, tA); tabs.insertBefore(tZ, tA); tabs.insertBefore(tW, tA);
 
-  var TABS = ['books', 'quran', 'adhkar', 'aud', 'news'];
-  var ID = { books: 'tBooks', quran: 'tQuran', adhkar: 'tAdhkar', aud: 'tAud', news: 'tNews' };
-  var BOX = { books: 'bkwrap', quran: 'qlist', adhkar: 'zlist', aud: 'alist', news: 'nlist' };
+  var TABS = ['books', 'quran', 'adhkar', 'dawah', 'aud', 'news'];
+  var ID = { books: 'tBooks', quran: 'tQuran', adhkar: 'tAdhkar', dawah: 'tDawah', aud: 'tAud', news: 'tNews' };
+  var BOX = { books: 'bkwrap', quran: 'qlist', adhkar: 'zlist', dawah: 'wlist', aud: 'alist', news: 'nlist' };
   window.setTab = function (t) {
     if (TABS.indexOf(t) < 0) t = 'books';
     aTab = t; ls('tab', t);
@@ -20,6 +21,7 @@
     if (t === 'news' && window.newsOpened) newsOpened();
     if (t === 'quran' && window.quranOpened) quranOpened();
     if (t === 'adhkar' && window.adhkarOpened) adhkarOpened();
+    if (t === 'dawah' && window.dawahOpened) dawahOpened();
     if (window.updDots) updDots();
     syncUI();
     try { window.scrollTo(0, 0); } catch (e) { }
@@ -27,6 +29,7 @@
   tB.onclick = function () { setTab('books'); };
   tQ.onclick = function () { setTab('quran'); };
   tZ.onclick = function () { setTab('adhkar'); };
+  tW.onclick = function () { setTab('dawah'); };
   tA.onclick = function () { setTab('aud'); };
   $('tNews').onclick = function () { setTab('news'); };
   setTab(ls('tab') || 'books');
@@ -42,7 +45,7 @@
     bAdm: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', 24)
   };
   function openMore() {
-    var inReader = !!cur && !inSum && !inD, deep = !!cur || inSum || inD || inAud || !!window.inQ || !!window.inZ;
+    var inReader = !!cur && !inSum && !inD, deep = !!cur || inSum || inD || inAud || !!window.inQ || !!window.inZ || !!window.inW;
     var native = typeof Native !== 'undefined' && !document.body.classList.contains('web');
     var L = [];
     L.push(['bSet', 'الإعدادات', 'المظهر وحجم الخط واللغة']);

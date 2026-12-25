@@ -79,6 +79,14 @@ public class MainActivity extends Activity {
     private static final int REQ_PERM = 3;
     private static final int REQ_STORAGE = 4;
     private static final int REQ_SEND = 5;
+    private static final int REQ_PDFVIEW = 7;
+    private boolean fastWifi = true, p2pTried;
+    private android.net.wifi.WifiManager.WifiLock wifiLock;
+    private android.graphics.pdf.PdfRenderer pdfDoc;
+    private android.os.ParcelFileDescriptor pdfFd;
+    private int pdfGen;
+    private Uri pendingPdf;
+    private final Object pdfLock = new Object();
     private static final int REQ_TSTORE = 6;
     private TransferServer transfer;
     private final java.util.List<TransferServer.Item> pendingFiles = new java.util.ArrayList<TransferServer.Item>();
@@ -112,7 +120,10 @@ public class MainActivity extends Activity {
                 return !HOST.equals(Uri.parse(url).getHost());
             }
         });
-        if (b == null) web.loadUrl("https://" + HOST + "/index.html");
+        if (b == null) {
+            pendingPdf = pdfFrom(getIntent());
+            web.loadUrl("https://" + HOST + "/index.html");
+        }
         else web.restoreState(b);
     }
 
@@ -120,7 +131,11 @@ public class MainActivity extends Activity {
 
     private WebResourceResponse serve(Uri u, Map<String, String> hdr) {
         String h = u.getHost();
-        if (HOST.equals(h)) return asset(u);
+        if (HOST.equals(h)) {
+            String lp = u.getPath();
+            if (lp != null && lp.startsWith("/_pdf/")) return pdfPage(lp);
+            return asset(u);
+        }
         String p = u.getPath();
         if (p != null && AUDIO_RE.matcher(p).find()) {
             File af = audioFile(u.toString());
@@ -467,6 +482,16 @@ public class MainActivity extends Activity {
             }).start();
             return;
         }
+        if (req == REQ_PDFVIEW) {
+            if (res == RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    getContentResolver().takePersistableUriPermission(data.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Throwable ignored) {
+                }
+                loadPdf(data.getData());
+            }
+            return;
+        }
         if (req == REQ_SEND) {
             if (res != RESULT_OK || data == null) {
                 js("window.onFilesPicked&&window.onFilesPicked(0,0)");
@@ -565,6 +590,19 @@ public class MainActivity extends Activity {
         }
         transfer.addAll(all);
         int port = transfer.start();
+        try {
+            startService(new Intent(this, TransferService.class));
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (wifiLock == null) {
+                wifiLock = ((android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE))
+                        .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "library:transfer");
+                wifiLock.setReferenceCounted(false);
+            }
+            wifiLock.acquire();
+        } catch (Throwable ignored) {
+        }
         return port + "|" + ips + "|" + tk;
     }
 
@@ -638,6 +676,16 @@ public class MainActivity extends Activity {
     }
 
     private void launchHotspot() {
+        p2pTried = false;
+        if (transferMode && fastWifi && Build.VERSION.SDK_INT >= 29
+                && ((android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).isWifiEnabled()) {
+            startP2p("fast");
+            return;
+        }
+        startLoh();
+    }
+
+    private void startLoh() {
         if (hotspot == null) hotspot = new HotspotHelper();
         hotspot.start(this, new HotspotHelper.Result() {
             @Override
@@ -649,7 +697,7 @@ public class MainActivity extends Activity {
             public void fail(String why) {
                 // the private-hotspot API is picky on many phones: fall back to a Wi-Fi Direct group, which
                 // phones and iPhones can join like a normal Wi-Fi network
-                if (transferMode && (why.equals("nochan") || why.equals("incompat") || why.equals("generic") || why.equals("tether"))) {
+                if (transferMode && !p2pTried && (why.equals("nochan") || why.equals("incompat") || why.equals("generic") || why.equals("tether"))) {
                     startP2p(why);
                 } else {
                     js("window.onHotspot&&window.onHotspot({ok:false,reason:" + JSONObject.quote(why) + "})");
@@ -658,7 +706,11 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void hotspotUp(final String ssid, final String pass) {
+    private void hotspotUp(String ssid, String pass) {
+        hotspotUp(ssid, pass, 0);
+    }
+
+    private void hotspotUp(final String ssid, final String pass, final int freq) {
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -679,6 +731,7 @@ public class MainActivity extends Activity {
                     o.put("ok", true);
                     o.put("ssid", ssid);
                     o.put("pass", pass);
+                    if (freq > 0) o.put("band", freq > 4900 ? "5" : "2.4");
                     o.put("port", a[0]);
                     o.put("ips", a[1]);
                     if (transferMode && a.length > 2) o.put("token", a[2]);
@@ -698,6 +751,7 @@ public class MainActivity extends Activity {
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
 
     private void startP2p(final String firstWhy) {
+        p2pTried = true;
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -729,6 +783,16 @@ public class MainActivity extends Activity {
     }
 
     private void p2pFail(String firstWhy) {
+        if (firstWhy.equals("fast")) {
+            // Wi-Fi Direct was only the faster first choice: go on with the normal private hotspot
+            ui.post(new Runnable() {
+                @Override
+                public void run() {
+                    startLoh();
+                }
+            });
+            return;
+        }
         js("window.onHotspot&&window.onHotspot({ok:false,reason:" + JSONObject.quote("p2p:" + firstWhy) + "})");
     }
 
@@ -745,17 +809,7 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     try {
-                        p2pMgr.createGroup(p2pCh, new android.net.wifi.p2p.WifiP2pManager.ActionListener() {
-                            @Override
-                            public void onSuccess() {
-                                pollP2p(firstWhy, 0);
-                            }
-
-                            @Override
-                            public void onFailure(int reason) {
-                                p2pFail(firstWhy);
-                            }
-                        });
+                        makeGroup(firstWhy, Build.VERSION.SDK_INT >= 29 && fastWifi);
                     } catch (Throwable e) {
                         p2pFail(firstWhy);
                     }
@@ -766,13 +820,55 @@ public class MainActivity extends Activity {
         }
     }
 
+    // same network name and password every time, so phones that joined before reconnect by themselves
+    private String groupPass() {
+        android.content.SharedPreferences sp = getSharedPreferences("transfer", MODE_PRIVATE);
+        String s = sp.getString("pass", null);
+        if (s == null) {
+            s = String.valueOf(10000000 + new java.security.SecureRandom().nextInt(90000000));
+            sp.edit().putString("pass", s).apply();
+        }
+        return s;
+    }
+
+    private void makeGroup(final String firstWhy, final boolean fiveGhz) {
+        android.net.wifi.p2p.WifiP2pManager.ActionListener al = new android.net.wifi.p2p.WifiP2pManager.ActionListener() {
+            @Override
+            public void onSuccess() {
+                pollP2p(firstWhy, 0);
+            }
+
+            @Override
+            public void onFailure(int reason) {
+                if (fiveGhz) makeGroup(firstWhy, false);
+                else p2pFail(firstWhy);
+            }
+        };
+        try {
+            if (fiveGhz && Build.VERSION.SDK_INT >= 29) {
+                android.net.wifi.p2p.WifiP2pConfig cfg = new android.net.wifi.p2p.WifiP2pConfig.Builder()
+                        .setNetworkName("DIRECT-bk-Library")
+                        .setPassphrase(groupPass())
+                        .setGroupOperatingBand(android.net.wifi.p2p.WifiP2pConfig.GROUP_OWNER_BAND_5GHZ)
+                        .build();
+                p2pMgr.createGroup(p2pCh, cfg, al);
+            } else {
+                p2pMgr.createGroup(p2pCh, al);
+            }
+        } catch (Throwable e) {
+            if (fiveGhz) makeGroup(firstWhy, false);
+            else p2pFail(firstWhy);
+        }
+    }
+
     private void pollP2p(final String firstWhy, final int n) {
         try {
             p2pMgr.requestGroupInfo(p2pCh, new android.net.wifi.p2p.WifiP2pManager.GroupInfoListener() {
                 @Override
                 public void onGroupInfoAvailable(android.net.wifi.p2p.WifiP2pGroup g) {
                     if (g != null && g.isGroupOwner() && g.getNetworkName() != null) {
-                        hotspotUp(g.getNetworkName(), g.getPassphrase() == null ? "" : g.getPassphrase());
+                        hotspotUp(g.getNetworkName(), g.getPassphrase() == null ? "" : g.getPassphrase(),
+                                Build.VERSION.SDK_INT >= 29 ? g.getFrequency() : 0);
                     } else if (n < 14) {
                         ui.postDelayed(new Runnable() {
                             @Override
@@ -790,7 +886,133 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ---------- PDF reader (rendered by Android itself, works offline) ----------
+
+    private static Uri pdfFrom(Intent i) {
+        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction())) return null;
+        Uri u = i.getData();
+        return u != null && "content".equals(u.getScheme()) ? u : null;
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        Uri u = pdfFrom(i);
+        if (u != null) loadPdf(u);
+    }
+
+    private void closePdfLocked() {
+        try {
+            if (pdfDoc != null) pdfDoc.close();
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (pdfFd != null) pdfFd.close();
+        } catch (Throwable ignored) {
+        }
+        pdfDoc = null;
+        pdfFd = null;
+    }
+
+    private void loadPdf(final Uri u) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                JSONObject o = new JSONObject();
+                try {
+                    o.put("uri", u.toString());
+                    String name = "PDF";
+                    android.database.Cursor c = null;
+                    try {
+                        c = getContentResolver().query(u, null, null, null, null);
+                        if (c != null && c.moveToFirst()) {
+                            int ni = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                            if (ni >= 0 && c.getString(ni) != null) name = c.getString(ni);
+                        }
+                    } catch (Throwable ignored) {
+                    } finally {
+                        if (c != null) c.close();
+                    }
+                    o.put("name", name);
+                    synchronized (pdfLock) {
+                        closePdfLocked();
+                        android.os.ParcelFileDescriptor fd;
+                        try {
+                            fd = getContentResolver().openFileDescriptor(u, "r");
+                        } catch (Throwable e) {
+                            o.put("reason", "gone");
+                            fd = null;
+                        }
+                        if (fd != null) {
+                            try {
+                                pdfDoc = new android.graphics.pdf.PdfRenderer(fd);
+                                pdfFd = fd;
+                                pdfGen++;
+                                android.graphics.pdf.PdfRenderer.Page first = pdfDoc.openPage(0);
+                                o.put("ratio", (double) first.getHeight() / first.getWidth());
+                                first.close();
+                                o.put("gen", pdfGen);
+                                o.put("pages", pdfDoc.getPageCount());
+                                o.put("ok", true);
+                            } catch (SecurityException e) {
+                                o.put("reason", "locked");
+                                fd.close();
+                            } catch (Throwable e) {
+                                o.put("reason", "bad");
+                                closePdfLocked();
+                                fd.close();
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
+                js("window.onPdfOpened&&window.onPdfOpened(" + o.toString() + ")");
+            }
+        }).start();
+    }
+
+    // /_pdf/{document}/{page}/{width in pixels} -> JPEG of that page
+    private WebResourceResponse pdfPage(String path) {
+        byte[] out = new byte[0];
+        try {
+            String[] a = path.split("/");
+            int gen = Integer.parseInt(a[2]), n = Integer.parseInt(a[3]), w = Integer.parseInt(a[4]);
+            android.graphics.Bitmap bm = null;
+            synchronized (pdfLock) {
+                if (pdfDoc != null && gen == pdfGen && n >= 0 && n < pdfDoc.getPageCount()) {
+                    android.graphics.pdf.PdfRenderer.Page pg = pdfDoc.openPage(n);
+                    w = Math.max(300, Math.min(2200, w));
+                    int h = (int) Math.max(1, (long) w * pg.getHeight() / pg.getWidth());
+                    if (h > 4500) {
+                        w = w * 4500 / h;
+                        h = 4500;
+                    }
+                    bm = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+                    bm.eraseColor(android.graphics.Color.WHITE);
+                    pg.render(bm, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    pg.close();
+                }
+            }
+            if (bm != null) {
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, b);
+                bm.recycle();
+                out = b.toByteArray();
+            }
+        } catch (Throwable ignored) {
+        }
+        return new WebResourceResponse("image/jpeg", null, new java.io.ByteArrayInputStream(out));
+    }
+
     private void stopNetworks() {
+        try {
+            stopService(new Intent(this, TransferService.class));
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+        } catch (Throwable ignored) {
+        }
         if (hotspot != null) hotspot.stop();
         try {
             if (p2pMgr != null && p2pCh != null) p2pMgr.removeGroup(p2pCh, null);
@@ -1245,6 +1467,46 @@ public class MainActivity extends Activity {
             Intent i = new Intent();
             i.setClassName("com.android.settings", "com.android.settings.TetherSettings");
             open(i, new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS));
+        }
+
+        @JavascriptInterface
+        public void setFast(boolean on) {
+            fastWifi = on;
+        }
+
+        @JavascriptInterface
+        public void viewPdfPick() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.setType("application/pdf");
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    try {
+                        startActivityForResult(i, REQ_PDFVIEW);
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
+        }
+
+        // the PDF the app was opened with, asked for once the page is ready
+        @JavascriptInterface
+        public synchronized void takePendingPdf() {
+            if (pendingPdf != null) loadPdf(pendingPdf);
+            pendingPdf = null;
+        }
+
+        @JavascriptInterface
+        public void openPdfUri(String uri) {
+            loadPdf(Uri.parse(uri));
+        }
+
+        @JavascriptInterface
+        public void closePdf() {
+            synchronized (pdfLock) {
+                closePdfLocked();
+            }
         }
 
         @JavascriptInterface

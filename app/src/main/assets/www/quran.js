@@ -32,6 +32,32 @@
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   function ayaCount(n) { return nd(n) + ' ' + (n >= 3 && n <= 10 ? 'آيات' : 'آية'); }
 
+  /* ----- search inside the verses ----- */
+  var IDX = null;
+  function plain(t) { return t.replace(/[\u064B-\u065F\u06D6-\u06ED\u08D3-\u08FF\u0640\u200f]/g, '').replace(/[ٱأإآ]/g, 'ا').replace(/ی/g, 'ي').replace(/ى/g, 'ي').replace(/ک/g, 'ك').replace(/ة/g, 'ه'); }
+  // Uthmani spelling writes many long vowels as a small "dagger" alef: match both with and without it
+  function forms(t) { return [plain(t.replace(/و\u0670/g, 'ا').replace(/ى\u0670/g, 'ى').replace(/\u0670/g, 'ا')), plain(t.replace(/\u0670/g, '')), plain(t.replace(/(و\u064E)\u0670/g, '$1ا').replace(/\u0670/g, ''))]; }
+  function searchVerses(query) {
+    if (!IDX) {
+      IDX = [];
+      QD.forEach(function (s) { (s.c || s.v).forEach(function (txt, i) { var f = forms(txt); IDX.push([s.n, i + 1, ' ' + f.join(' | ') + ' ']); }); });
+    }
+    var q = plain(query.replace(/\u0670/g, '')).replace(/\s+/g, ' ').trim();
+    return q.replace(/ /g, '').length < 3 ? [] : IDX.filter(function (r) { return r[2].indexOf(q) >= 0; });
+  }
+  function verseResults(list, query) {
+    var hits = searchVerses(query);
+    if (!hits.length) return;
+    var h = el('div', 'zhead', 'في الآيات: ' + nd(hits.length)); h.id = 'vcount'; h.style.marginTop = '10px'; list.appendChild(h);
+    hits.slice(0, 60).forEach(function (r) {
+      var s = QD[r[0] - 1], c = el('button', 'dcard vhit'); c.style.cssText = 'display:block;width:100%;text-align:start;color:var(--fg)';
+      var tx = el('div', 'dtext kf notr', s.v[r[1] - 1] + window.qMark(r[1])); tx.style.fontSize = '21px'; c.appendChild(tx);
+      c.appendChild(el('div', 'mu', (LANG === 'fa' ? 'سوره ' : 'سورة ') + sname(s) + ' — ' + 'الآية ' + nd(r[1])));
+      c.onclick = function () { openQuran(r[0], r[1]); }; list.appendChild(c);
+    });
+    if (hits.length > 60) list.appendChild(el('div', 'qsrc', 'تظهر أول ٦٠ نتيجة، اكتب كلمات أكثر لتحديد البحث'));
+  }
+
   /* ----- list (the Quran tab) ----- */
   window.quranOpened = function () {
     var box = $('qlist');
@@ -58,7 +84,7 @@
     });
     box.appendChild(chips);
     if (view === 'surah') {
-      var q = el('input'); q.id = 'qq'; q.setAttribute('placeholder', 'ابحث باسم السورة أو رقمها...'); q.value = window.__qq || '';
+      var q = el('input'); q.id = 'qq'; q.setAttribute('placeholder', 'ابحث باسم السورة أو رقمها أو بكلمة من آية...'); q.value = window.__qq || '';
       box.appendChild(q);
       var list = el('div'); box.appendChild(list);
       var draw = function () {
@@ -71,6 +97,7 @@
           r.appendChild(tt); var ar = el('span', 'qar notr', s.a); if (LANG === 'fa') r.appendChild(ar);
           r.onclick = function () { openQuran(s.n, 1); }; list.appendChild(r);
         });
+        if (t && isNaN(n)) verseResults(list, q.value);
         if (!list.children.length) { var m = el('div', 'mu', 'لا توجد نتائج'); m.style.cssText = 'text-align:center;padding:20px'; list.appendChild(m); }
       };
       q.oninput = draw; draw();

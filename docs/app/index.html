@@ -208,6 +208,13 @@ body.hasmp:not(.deep) #fab{bottom:210px}
 .qnum{flex:none;width:38px;height:38px;line-height:38px;text-align:center;border-radius:12px;background:var(--bg);color:var(--acc);font-weight:700;font-size:14px;border:1px solid var(--bd)}
 .qrow .qt{flex:1;min-width:0}.qrow .qt b{display:block;font-size:17px}.qrow .qt small{color:var(--mut);font-size:12.5px}
 .qar{font-family:'AmiriQuran','Amiri Quran',serif;font-size:22px;color:var(--acc);flex:none}
+input[type=checkbox]{width:auto;min-width:20px;height:20px;margin:0;vertical-align:middle}
+#pview{position:fixed;top:52px;left:0;right:0;bottom:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#8a8a8e;z-index:15}
+#pview .qbar{position:sticky;left:0;top:0;width:100%}
+#pPages{direction:ltr;width:100%;padding:4px}
+#pview .pg{margin:0 0 8px}
+#pview .pg img{display:block;width:100%;height:auto;background:#fff}
+#pview.night .pg img{filter:invert(1) hue-rotate(180deg)}
 #qview,#zview,#wview{position:fixed;top:52px;left:0;right:0;bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);z-index:8}
 .qbar{position:sticky;top:0;z-index:3;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--card);border-bottom:1px solid var(--bd);padding:8px 10px}
 .qbar button{margin:0;min-height:40px;padding:6px 12px;font-size:14px}
@@ -234,6 +241,14 @@ body.hasmp:not(.deep) #fab{bottom:210px}
 .dtext.zt{font-family:'AmiriText','AmiriQuran',serif;line-height:2.1;margin-bottom:6px}
 .dtext.kf{line-height:2.2;margin-bottom:6px}
 .zsrc{color:var(--mut);font-size:12px;line-height:1.7;margin-top:6px}
+#bkwrap:not([hidden]){display:flex;flex-direction:column}
+#bkwrap #q{order:-2;margin:0 0 12px}
+#bkwrap #srow{order:-1;flex-shrink:0}
+#bkwrap #srow{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+#bkwrap #srow button{flex:0 0 auto;width:auto;margin:0;border-radius:20px;min-height:40px;padding:6px 14px;font-size:14px;white-space:nowrap;border:1px solid var(--bd);background:var(--card);color:var(--fg)}
+#bkwrap #srow button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#dcard{padding:12px 14px;margin-bottom:12px}
+#dcard h2{font-size:17px;margin:0 0 6px}
 .zhead{margin:0 0 8px;font-size:15px;color:var(--mut)}
 .zq{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:4px}
 .zq button{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:14px;padding:10px 14px;font-size:14.5px;min-height:46px;font-weight:600}
@@ -290,6 +305,7 @@ body.web #bShare,body.web #bDl,body.web #bOff,body.web #bTr{display:none!importa
 <div id="qview" hidden></div>
 <div id="zview" hidden></div>
 <div id="wview" hidden></div>
+<div id="pview" hidden></div>
 <div id="mp" hidden>
   <div class="mpt"><b id="mpTitle"></b><small id="mpSub"></small></div>
   <div class="mps"><span id="mpCur">0:00</span><input type="range" id="mpSeek" min="0" max="1000" value="0"><span id="mpDur">--:--</span></div>
@@ -506,7 +522,7 @@ $('reader').addEventListener('scroll',function(){
 $('reader').addEventListener('click',function(){
   if(!cur||inSum||inD)return;document.body.classList.toggle('chrome');
 });
-$('back').onclick=function(){if(window.inQ&&window.closeQ)closeQ();else if(window.inZ&&window.closeZ)closeZ();else if(window.inW&&window.closeW)closeW();else if(inAud)closeAud();else if(inSum)closeSummary();else if(inD)closeDaily();else closeReader()};
+$('back').onclick=function(){if(window.inP&&window.closeP)closeP();else if(window.inQ&&window.closeQ)closeQ();else if(window.inZ&&window.closeZ)closeZ();else if(window.inW&&window.closeW)closeW();else if(inAud)closeAud();else if(inSum)closeSummary();else if(inD)closeDaily();else closeReader()};
 $('bNight').onclick=function(){var r=$('reader'),n=r.className==='night';r.className=n?'':'night';ls('night',n?'0':'1')};
 $('pn').onclick=function(){
   if(!cur)return;
@@ -845,7 +861,7 @@ $('bSum').onclick=function(){if(cur)openSummary(cur)};
 
 /* ---------- admin: login ---------- */
 function syncUI(){
-  var inReader=!!cur&&!inSum&&!inD,deep=!!cur||inSum||inD||inAud||!!window.inQ||!!window.inZ||!!window.inW;
+  var inReader=!!cur&&!inSum&&!inD,deep=!!cur||inSum||inD||inAud||!!window.inQ||!!window.inZ||!!window.inW||!!window.inP;
   document.body.classList.toggle('rd',!!cur||inSum||inD);document.body.classList.toggle('deep',deep);
   $('back').hidden=!deep;$('bNight').hidden=!inReader;$('bOff').hidden=true;$('bSum').hidden=!inReader;$('bBm').hidden=!inReader;
   $('bRef').hidden=deep;$('bSet').hidden=deep;$('bDl').hidden=deep||typeof Native==='undefined'||!Native.dlAudio;$('bShare').hidden=deep;$('bTr').hidden=deep;$('bAdm').hidden=deep;$('fab').hidden=deep||!admin||(typeof aTab!=='undefined'&&aTab==='news');
@@ -973,6 +989,7 @@ function doDelete(b){
 /* ---------- back button ---------- */
 window.appBack=function(){
   if(!$('modal').hidden){if(!busy)closeModal();return true}
+  if(window.inP&&window.closeP){closeP();return true}
   if(window.inQ&&window.closeQ){closeQ();return true}
   if(window.inZ&&window.closeZ){closeZ();return true}
   if(window.inW&&window.closeW){closeW();return true}
@@ -994,6 +1011,7 @@ syncUI();renderDCard();loadBooks();
 <script src="quran.js"></script>
 <script src="adhkar.js"></script>
 <script src="dawah.js"></script>
+<script src="pdf.js"></script>
 <script src="transfer.js"></script>
 <script>if(!window.Native)document.documentElement.className+=' web';document.addEventListener('DOMContentLoaded',function(){if(!window.Native)document.body.classList.add('web')});if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
 </body>

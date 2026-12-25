@@ -39,6 +39,7 @@ import java.util.zip.ZipOutputStream;
  * and (in receive mode) uploads files to this phone. Every URL contains a random token.
  */
 class TransferServer {
+    private static final int BUF = 256 * 1024;   // large blocks: much higher throughput over Wi-Fi
     static class Item {
         final Uri uri;
         final String name, mime;
@@ -102,6 +103,7 @@ class TransferServer {
             try {
                 ServerSocket t = new ServerSocket();
                 t.setReuseAddress(true);
+                t.setReceiveBufferSize(1 << 20);
                 t.bind(new java.net.InetSocketAddress(p), 256);
                 s = t;
             } catch (IOException ignored) {
@@ -219,7 +221,8 @@ class TransferServer {
         try {
             c.setSoTimeout(60000);
             c.setTcpNoDelay(true);
-            BufferedInputStream in = new BufferedInputStream(c.getInputStream(), 65536);
+            c.setSendBufferSize(1 << 20);
+            BufferedInputStream in = new BufferedInputStream(c.getInputStream(), BUF);
             OutputStream o = c.getOutputStream();
             String line = readLine(in);
             if (line == null) return;
@@ -381,7 +384,7 @@ class TransferServer {
                 if (k <= 0) break;
                 skipped += k;
             }
-            byte[] buf = new byte[32768];
+            byte[] buf = new byte[BUF];
             long left = known ? len : Long.MAX_VALUE;
             while (left > 0) {
                 int n = in.read(buf, 0, (int) Math.min(buf.length, left));
@@ -418,10 +421,10 @@ class TransferServer {
         activeNames.put(key, "ZIP");
         cl.active.incrementAndGet();
         try {
-            ZipOutputStream z = new ZipOutputStream(o);
+            ZipOutputStream z = new ZipOutputStream(new java.io.BufferedOutputStream(o, BUF));
             z.setLevel(0);
             java.util.HashSet<String> used = new java.util.HashSet<String>();
-            byte[] buf = new byte[32768];
+            byte[] buf = new byte[BUF];
             for (Item it : items) {
                 String n = cleanName(it.name);
                 String base = n, ext = "";
@@ -526,7 +529,7 @@ class TransferServer {
         activeNames.put(key, name);
         cl.active.incrementAndGet();
         try {
-            byte[] buf = new byte[32768];
+            byte[] buf = new byte[BUF];
             long left = clen;
             while (left > 0) {
                 int n = in.read(buf, 0, (int) Math.min(buf.length, left));

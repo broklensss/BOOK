@@ -69,3 +69,20 @@ New "Dawah" tab: Quran verses about tawhid, supplication and intercession (dawah
 ### v2.7
 * Quran display uses the official KFGQPC Hafs v18 text with its matching font (fonts/hafs.ttf), from thetruetruth/quran-data-kfgqpc; standard-Unicode text is kept for copy. Juz 4 and 11 start points corrected.
 * Adhkar rebuilt by tools/make_adhkar.py: morning and evening are separate lists (Seen-Arabic/Morning-And-Evening-Adhkar-DB, with sources), Quranic passages are replaced by the mushaf text, formatting cleaned. Font: Amiri.
+
+### v2.8
+Dawah: 12 topics, 65 passages (added: the call of the messengers, tawhid of worship follows from lordship, sacrifice, knowledge of the unseen, disowning on the Day of Judgment, exaggeration and blind following).
+
+### v2.9
+* Faster transfer: tries a 5 GHz Wi-Fi Direct network first (option "high speed"; same name/password every time), keeps the Wi-Fi radio at full power, 256 KB buffers, live MB/s.
+* PDF reader (assets/www/pdf.js + PdfRenderer in MainActivity): any PDF on the phone, offline, zoom, go to page, night mode, recent files. Android only.
+
+### v3.0
+* The transfer keeps running when the person leaves the app or the screen is off (TransferService, foreground notification).
+* The app appears in "open with" for PDF files.
+
+### v3.1
+Tidier books tab: search first, the book tools in one scrolling row (PDF included), smaller daily card.
+
+### v3.2
+The Quran tab search also looks inside the verses (ordinary spelling works for the Uthmani text).

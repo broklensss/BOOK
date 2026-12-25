@@ -32,6 +32,7 @@
   tW.onclick = function () { setTab('dawah'); };
   tA.onclick = function () { setTab('aud'); };
   $('tNews').onclick = function () { setTab('news'); };
+  $('bkwrap').insertBefore($('q'), $('bkwrap').firstChild);   // search first: it is what people look for
   setTab(ls('tab') || 'books');
 
   /* ----- the "more" menu: every rarely used action in one clear list ----- */
@@ -41,11 +42,12 @@
     bShare: svg('<path d="M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6M12 15V3m0 0L8 7m4-4l4 4"/>', 24),
     bDl: svg('<path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/>', 24),
     bOff: svg('<path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/>', 24),
+    bPdf: '<span class="ico">PDF</span>',
     bRef: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>', 24),
     bAdm: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>', 24)
   };
   function openMore() {
-    var inReader = !!cur && !inSum && !inD, deep = !!cur || inSum || inD || inAud || !!window.inQ || !!window.inZ || !!window.inW;
+    var inReader = !!cur && !inSum && !inD, deep = !!cur || inSum || inD || inAud || !!window.inQ || !!window.inZ || !!window.inW || !!window.inP;
     var native = typeof Native !== 'undefined' && !document.body.classList.contains('web');
     var L = [];
     L.push(['bSet', 'الإعدادات', 'المظهر وحجم الخط واللغة']);
@@ -56,6 +58,7 @@
         L.push(['bTr', 'نقل الملفات', 'أرسل واستقبل ملفات بين الهواتف دون إنترنت']);
         L.push(['bShare', 'إرسال التطبيق للآخرين', 'لعدة هواتف في الوقت نفسه']);
       }
+      if (native && $('bPdf')) L.push(['bPdf', T('قراءة ملف PDF', 'خواندن فایل PDF'), T('من ملفات الهاتف', 'از فایل‌های گوشی')]);
       if (native && Native.dlAudio) L.push(['bDl', 'تنزيل للقراءة دون إنترنت', 'الكتب والدروس الصوتية']);
       L.push(['bRef', 'تحديث القائمة', 'جلب آخر الكتب والأخبار']);
       L.push(['bAdm', admin ? 'وضع المشرف' : 'دخول المشرف', 'إضافة وحذف الكتب والصوتيات والقنوات']);

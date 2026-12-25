@@ -51,6 +51,8 @@
     modal('<h3>' + (recv ? 'استقبال ملفات' : (appOnly ? 'إرسال التطبيق للجميع' : 'إرسال ' + n + ' ملف (' + fmtKb(kb) + ')')) + '</h3>' +
       (recv || appOnly ? '' : '<label style="display:block;margin:0 0 10px"><input type="checkbox" id="wApp"> أضف التطبيق نفسه إلى القائمة</label>') +
       '<p class="mu">يمكن لعدة هواتف الاتصال في الوقت نفسه وتنزيل الملفات معاً.</p>' +
+      '<label style="display:block;margin:0 0 6px"><input type="checkbox" id="wFast"' + (ls('tr:fast') === '0' ? '' : ' checked') + '> ' + T('سرعة عالية (5GHz)', 'سرعت بالا (5GHz)') + '</label>' +
+      '<p class="mu" style="margin-top:0">' + T('إذا لم يرَ أحد الهواتف القديمة الشبكة، ألغِ هذا الخيار.', 'اگر یک گوشی قدیمی شبکه را ندید، این گزینه را بردارید.') + '</p>' +
       '<button class="pri" id="nAuto"' + BTN + '>ابدأ تلقائياً</button>' +
       '<p class="mu" style="margin-top:0">يحاول التطبيق إنشاء الشبكة بنفسه. إن لم يستطع هذا الهاتف ذلك، يرشدك خطوة واحدة (تشغيل الموقع أو الواي فاي أو نقطة الاتصال) ويكمل تلقائياً بعدها.</p>' +
       '<button class="sec" id="nLan"' + BTN + '>لعدد كبير (20+): واي فاي مشترك / نقطة اتصال الهاتف</button>' +
@@ -58,7 +60,7 @@
       '<button class="sec" id="mx"' + BTN + '>إلغاء</button>');
     $('mx').onclick = function () { stopTr(); closeModal(); };
     function want() { TR.wa = TR.app || !!($('wApp') && $('wApp').checked); }
-    $('nAuto').onclick = function () { want(); TR.on = true; Native.keepOn(true); startAuto(); };
+    $('nAuto').onclick = function () { want(); var f = !$('wFast') || $('wFast').checked; ls('tr:fast', f ? '1' : '0'); try { Native.setFast(f); } catch (e) { } TR.on = true; Native.keepOn(true); startAuto(); };
     $('nLan').onclick = function () { want(); TR.on = true; Native.keepOn(true); startLan(); };
   }
 
@@ -157,6 +159,8 @@
       '<div id="ou" dir="ltr" class="mu" style="text-align:center;word-break:break-all"></div>' +
       '<p class="mu">' + (TR.recv ? 'في الهاتف الثاني اضغط «إرسال» واختر الملفات.' : 'في الهاتف الثاني اضغط «تنزيل» (أو «تنزيل الكل»).') + ' تُحفظ الملفات المستلمة في مجلد Download/BookApp. اترك هذه الشاشة مفتوحة أثناء النقل.</p>' +
       '<div class="mu" id="trs" style="text-align:center;font-weight:bold"></div>' +
+      (j.band ? '<div class="mu" id="bnd" style="text-align:center">' + T('الشبكة: ', 'شبکه: ') + j.band + ' GHz</div>' : '') +
+      '<div class="mu" id="spd" dir="ltr" style="text-align:center;font-weight:bold"></div>' +
       '<button class="dng" id="mx"' + BTN + '>إيقاف وإغلاق</button>');
     if (TR.hot) {
       var wq = j.pass ? ('WIFI:T:WPA;S:' + wifiEsc(j.ssid) + ';P:' + wifiEsc(j.pass) + ';;') : ('WIFI:T:nopass;S:' + wifiEsc(j.ssid) + ';;');
@@ -184,6 +188,7 @@
 
   function poll() {
     clearInterval(TR.t);
+    var last = null;
     function tick() {
       var el = $('trs'); if (!el || !window.Native) { stopTr(); return; }
       // the phone's address changed (e.g. the hotspot was switched on after the page opened): refresh the links
@@ -200,6 +205,9 @@
         t = 'متصل: ' + (s.online || 0) + ' جهاز (من ' + (s.clients || 0) + ') — يُنزّل الآن: ' + (s.active || 0) + ' — اكتمل: ' + (s.finished || 0) + ' جهاز';
       }
       if (s.err) t += ' | خطأ: ' + s.err;
+      var kb = (+s.sentKb || 0) + (+s.recvKb || 0), now = Date.now(), sp = $('spd');
+      if (sp) sp.textContent = last && now > last.t && kb > last.kb ? ((kb - last.kb) / 1024 / ((now - last.t) / 1000)).toFixed(1) + ' MB/s' : '';
+      last = { kb: kb, t: now };
       el.textContent = t;
       el.style.color = (!TR.recv && s.finished && s.finished >= s.clients && !s.active) ? '#1f6f54' : '';
     }

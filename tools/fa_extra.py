@@ -2,6 +2,9 @@
 # Persian (fa) counterparts for the interface strings written after the first Arabic translation.
 # S: plain sentence replacements (applied first, longest first). X: regex replacements. R: single runs.
 S = {
+ 'ابحث باسم السورة أو رقمها أو بكلمة من آية':'جستجو با نام یا شمارهٔ سوره یا کلمه‌ای از آیه',
+ 'في الآيات':'در آیه‌ها',
+ 'تظهر أول ٦٠ نتيجة، اكتب كلمات أكثر لتحديد البحث':'۶۰ نتیجهٔ اول نمایش داده می‌شود؛ برای دقیق‌تر شدن کلمه‌های بیشتری بنویسید',
  'أذكار الصباح':'اذکار صبح','أذكار المساء':'اذکار شام',
  'أركان الإسلام':'ارکان اسلام',
  'أركان الإيمان':'ارکان ایمان',
